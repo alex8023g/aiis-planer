@@ -18,22 +18,23 @@ model EquipmentCategory {
 /// текстом, — иначе итог по проекту развалился бы на «Автомат 2х полюсный» и
 /// «Автомат 2х полюсный » с пробелом.
 model EquipmentKind {
-  id         String              @id @default(cuid())
+  id            String                  @id @default(cuid())
   /// Уникально как записано. Набранное чуть иначе — с другим регистром или
   /// кириллической буквой вместо латинской — узнаёт код (см. equipmentKey в
   /// src/lib/equipment.ts), а не база.
-  name       String              @unique
+  name          String                  @unique
   /// Ед. изм. вида, а не позиции: кабель всегда в метрах, терминал — в штуках.
-  unit       String
+  unit          String
   /// Необязательна: виды, что были до категорий, остаются без неё. Restrict —
   /// категорию с видами не удалить, виды пришлось бы бросить без категории.
-  categoryId String?
-  category   EquipmentCategory?  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  models     EquipmentModel[]
-  items      SpecificationItem[]
-  kitItems   EquipmentKitItem[]
-  createdAt  DateTime            @default(now())
-  updatedAt  DateTime            @updatedAt
+  categoryId    String?
+  category      EquipmentCategory?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  models        EquipmentModel[]
+  items         SpecificationItem[]
+  kitItems      EquipmentKitItem[]
+  purchaseItems PurchaseEquipmentItem[]
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
 
   @@index([categoryId])
 }
@@ -41,18 +42,19 @@ model EquipmentKind {
 /// Марка внутри вида: iRZ ATM42.B у GPRS терминала, ПСЧ-4ТМ.05МД.21 у прибора
 /// учета. Одна и та же марка у разных видов — разные строки.
 model EquipmentModel {
-  id        String              @id @default(cuid())
+  id            String                  @id @default(cuid())
   /// Restrict: вид, у которого есть марки, удалять нельзя — марки пришлось бы
   /// бросить без вида.
-  kindId    String
-  kind      EquipmentKind       @relation(fields: [kindId], references: [id], onDelete: Restrict)
+  kindId        String
+  kind          EquipmentKind           @relation(fields: [kindId], references: [id], onDelete: Restrict)
   /// Уникально внутри вида, как и имя вида: «iRZ ATM42.В» с кириллической В
   /// узнаёт как ту же марку код, а не база.
-  name      String
-  items     SpecificationItem[]
-  kitItems  EquipmentKitItem[]
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
+  name          String
+  items         SpecificationItem[]
+  kitItems      EquipmentKitItem[]
+  purchaseItems PurchaseEquipmentItem[]
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
 
   @@unique([kindId, name])
   /// Цель составного ключа позиции спецификации: (марка, её вид).
@@ -128,6 +130,35 @@ model SpecificationItem {
 
   @@index([projectId])
   @@index([groupId])
+  @@index([kindId])
+  @@index([modelId])
+}
+
+/// Позиция закупки оборудования проекта: что и в каком количестве покупаем.
+/// Строится из итоговой спецификации, но хранит свои вид, марку и кол-во, —
+/// закупка уходит в работу, и правка спецификации не должна тихо менять уже
+/// заказанное.
+model PurchaseEquipmentItem {
+  id        String          @id @default(cuid())
+  projectId String
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Restrict: вид и марку, что стоят в закупках, из справочника не удалить.
+  kindId    String
+  kind      EquipmentKind   @relation(fields: [kindId], references: [id], onDelete: Restrict)
+  /// Марка необязательна, ключ составной — как у позиции спецификации: база
+  /// не даст поставить марку чужого вида.
+  modelId   String?
+  model     EquipmentModel? @relation(fields: [modelId, kindId], references: [id, kindId], onDelete: Restrict)
+  /// null — «кол-во ещё не посчитали», а не ноль.
+  quantity  Int?
+  /// Примечание к позиции закупки.
+  note      String?
+  /// Порядок в закупке проекта.
+  position  Int
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([projectId])
   @@index([kindId])
   @@index([modelId])
 }
