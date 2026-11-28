@@ -66,7 +66,6 @@ export function Header({
     current === 'aiis5' ||
     current === 'meterreader' ||
     current === 'specification' ||
-    current === 'purchaseequipment' ||
     current === 'pnr' ||
     current === 'modemsimcard';
 

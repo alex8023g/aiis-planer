@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type ReactNode } from 'react';
 
-import { addToPurchase } from '@/app/projects/[id]/purchase-equipment/actions';
+import { addToPurchase } from '@/app/purchase-equipment/actions';
 import {
   SpecificationTotalsTable,
   totalKey,

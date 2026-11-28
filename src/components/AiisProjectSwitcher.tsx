@@ -24,7 +24,6 @@ const sections = [
   { slug: 'aiis5', title: 'АИИС 5' },
   { slug: 'meter-reader', title: 'MeterReader' },
   { slug: 'specification', title: 'Спецификация' },
-  { slug: 'purchase-equipment', title: 'Закупка оборудования' },
   { slug: 'pnr', title: 'ПНР' },
   { slug: 'modem-simcard', title: 'Модемы и SIM' },
 ] as const;
