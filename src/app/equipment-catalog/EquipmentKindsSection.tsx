@@ -9,6 +9,7 @@ import {
   deleteCatalogItem,
   updateCatalogName,
   updateCatalogUnit,
+  updateKindCategory,
 } from '@/app/equipment-catalog/actions';
 import { Button } from '@/components/ui/button';
 
@@ -16,6 +17,7 @@ export type EquipmentKindRow = {
   id: string;
   name: string;
   unit: string;
+  category: { name: string } | null;
   /// kitItems — только там, где нужно знать, можно ли удалить
   _count: { items: number; kitItems?: number };
   models: {
@@ -92,6 +94,7 @@ export function EquipmentKindsSection({
           <thead className='bg-neutral-100 dark:bg-neutral-800'>
             <tr>
               <th className='px-2 py-1 text-left font-medium'>Наименование</th>
+              <th className='px-2 py-1 text-left font-medium'>Категория</th>
               <th className='px-2 py-1 text-left font-medium'>
                 Марка / характеристика
               </th>
@@ -141,6 +144,22 @@ export function EquipmentKindsSection({
                           />
                         ) : (
                           kind.name
+                        )}
+                      </td>
+                    )}
+                    {index === 0 && (
+                      <td className='px-2 py-1 align-top' rowSpan={rows.length}>
+                        {editMode ? (
+                          <EditableText
+                            key={`${kind.id}:category:${kind.category?.name ?? ''}`}
+                            value={kind.category?.name ?? ''}
+                            label={`Категория: ${kind.name}`}
+                            onSave={(value) =>
+                              updateKindCategory(kind.id, value)
+                            }
+                          />
+                        ) : (
+                          (kind.category?.name ?? '—')
                         )}
                       </td>
                     )}

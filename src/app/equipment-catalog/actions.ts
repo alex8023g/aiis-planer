@@ -268,6 +268,60 @@ export async function updateCatalogUnit(
   return { ok: true };
 }
 
+/// Категория вида по названию: уже заведённую (с точностью до equipmentKey)
+/// берём, новую создаём на лету, пустое название — вид без категории.
+/// Категории без видов после этого удаляем, чтобы список не зарастал.
+export async function updateKindCategory(
+  kindId: string,
+  category: string,
+): Promise<ActionResult> {
+  const user = await requireUser();
+  if (!canEdit(user)) {
+    return { ok: false, error: 'Только просмотр: менять справочник нельзя' };
+  }
+  if (typeof kindId !== 'string' || typeof category !== 'string') {
+    return { ok: false, error: 'Неверные данные' };
+  }
+
+  const name = cleanEquipmentName(category);
+
+  try {
+    const found = await prisma.$transaction(async (tx) => {
+      let categoryId: string | null = null;
+      if (name) {
+        const categories = await tx.equipmentCategory.findMany({
+          select: { id: true, name: true },
+        });
+        categoryId =
+          categories.find(
+            (item) => equipmentKey(item.name) === equipmentKey(name),
+          )?.id ??
+          (
+            await tx.equipmentCategory.create({
+              data: { name },
+              select: { id: true },
+            })
+          ).id;
+      }
+      const result = await tx.equipmentKind.updateMany({
+        where: { id: kindId },
+        data: { categoryId },
+      });
+      await tx.equipmentCategory.deleteMany({ where: { kinds: { none: {} } } });
+      return result.count > 0;
+    });
+    if (!found) return { ok: false, error: 'Вид не найден' };
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return { ok: false, error: 'Такая категория уже есть' };
+    }
+    throw error;
+  }
+
+  refresh();
+  return { ok: true };
+}
+
 export async function updateCatalogName(
   kindId: string,
   modelId: string,

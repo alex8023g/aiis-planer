@@ -63,7 +63,7 @@ export function EditableText({
         spellCheck={false}
         onBlur={save}
         onKeyDown={onKeyDown}
-        className={`inline-block min-w-8 cursor-text rounded-sm outline-none hover:bg-neutral-100 focus:bg-neutral-100 focus:ring-1 focus:ring-neutral-400 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800 ${pending ? 'opacity-50' : ''}`}
+        className={`inline-block min-h-5 min-w-8 cursor-text rounded-sm outline-none hover:bg-neutral-100 focus:bg-neutral-100 focus:ring-1 focus:ring-neutral-400 dark:hover:bg-neutral-800 dark:focus:bg-neutral-800 ${pending ? 'opacity-50' : ''}`}
       >
         {value}
       </span>
