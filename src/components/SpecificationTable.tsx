@@ -3,6 +3,8 @@
 import { useId, useState, useTransition } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { usePurchaseSelection } from '@/components/PurchaseSelection';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -83,6 +85,13 @@ export function SpecificationTable({
   const kindsByKey = new Map(
     catalog.map((kind) => [equipmentKey(kind.name), kind]),
   );
+  const purchase = usePurchaseSelection();
+  /// В режиме правки строки — черновики без id, выбирать в закупку нечего.
+  const selecting = purchase?.selecting === true && !editing;
+  const itemKeys = items.map((item) => `item:${item.id}`);
+  const selectedCount = itemKeys.filter((key) =>
+    purchase?.isSelected(key),
+  ).length;
 
   function startEditing() {
     const rows = toDrafts(items);
@@ -212,9 +221,23 @@ export function SpecificationTable({
       {!editing && items.length === 0 ? (
         <p className='text-sm text-neutral-500'>Не указана</p>
       ) : (
-        <table className='border-collapse text-sm'>
+        <table className='w-full border-collapse text-sm'>
           <thead className='bg-neutral-100 dark:bg-neutral-800'>
             <tr>
+              {selecting && (
+                <th className='w-10 px-2 py-1'>
+                  <Checkbox
+                    aria-label='Выбрать все'
+                    checked={selectedCount === items.length}
+                    indeterminate={
+                      selectedCount > 0 && selectedCount < items.length
+                    }
+                    onCheckedChange={(checked) =>
+                      purchase!.setSelected(itemKeys, checked)
+                    }
+                  />
+                </th>
+              )}
               <th className='w-16 px-2 py-1 text-center font-medium'>№ п/п</th>
               <th className='px-2 py-1 text-left font-medium'>
                 Наименование оборудования
@@ -347,6 +370,17 @@ export function SpecificationTable({
                     key={item.id}
                     className='border-t border-neutral-200 dark:border-neutral-800'
                   >
+                    {selecting && (
+                      <td className='px-2 py-1'>
+                        <Checkbox
+                          aria-label={`Выбрать строку ${index + 1}`}
+                          checked={purchase!.isSelected(`item:${item.id}`)}
+                          onCheckedChange={(checked) =>
+                            purchase!.setSelected([`item:${item.id}`], checked)
+                          }
+                        />
+                      </td>
+                    )}
                     <td className='px-2 py-1 text-center'>{index + 1}</td>
                     <td className='px-2 py-1'>{item.kind}</td>
                     <td className='px-2 py-1'>{item.model ?? '—'}</td>
