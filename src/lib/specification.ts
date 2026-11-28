@@ -28,6 +28,8 @@ export type SpecificationTotal = {
   unit: string;
   /// Сколько позиций сложено без кол-ва: итог по ним неполный.
   missing: number;
+  /// Этот вид и марка уже есть в закупке проекта.
+  inPurchase: boolean;
 };
 
 const rowSelect = {
@@ -93,21 +95,30 @@ export async function getProjectSpecification(
 export async function getSpecificationTotals(
   projectId: string,
 ): Promise<SpecificationTotal[]> {
-  const items = await prisma.specificationItem.findMany({
-    where: { projectId },
-    select: {
-      quantity: true,
-      kind: {
-        select: {
-          id: true,
-          name: true,
-          unit: true,
-          category: { select: { name: true } },
+  const [items, purchase] = await Promise.all([
+    prisma.specificationItem.findMany({
+      where: { projectId },
+      select: {
+        quantity: true,
+        kind: {
+          select: {
+            id: true,
+            name: true,
+            unit: true,
+            category: { select: { name: true } },
+          },
         },
+        model: { select: { id: true, name: true } },
       },
-      model: { select: { id: true, name: true } },
-    },
-  });
+    }),
+    prisma.purchaseEquipmentItem.findMany({
+      where: { projectId },
+      select: { kindId: true, modelId: true },
+    }),
+  ]);
+  const purchased = new Set(
+    purchase.map(({ kindId, modelId }) => `${kindId}:${modelId ?? ''}`),
+  );
   const totals = new Map<string, SpecificationTotal>();
 
   for (const item of items) {
@@ -119,6 +130,7 @@ export async function getSpecificationTotals(
       quantity: 0,
       unit: item.kind.unit,
       missing: 0,
+      inPurchase: purchased.has(key),
     };
 
     if (item.quantity === null) total.missing++;

@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { SpecificationTotal } from '@/lib/specification';
-import { ShoppingCart, X } from 'lucide-react';
+import { Check, ShoppingCart, X } from 'lucide-react';
 
 export function totalKey(total: SpecificationTotal) {
   return `total:${total.kind}:${total.model ?? ''}`;
@@ -112,6 +112,9 @@ export function SpecificationTotalsTable({
                 Ед. изм.
               </th>
               <th className='px-2 py-1 text-left font-medium'>Категория</th>
+              <th className='w-28 px-2 py-1 text-center font-medium'>
+                В закупке
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -152,6 +155,16 @@ export function SpecificationTotalsTable({
                   </td>
                   <td className='px-2 py-1 text-center'>{total.unit}</td>
                   <td className='px-2 py-1'>{total.category ?? '—'}</td>
+                  <td className='px-2 py-1 text-center'>
+                    {total.inPurchase ? (
+                      <Check
+                        className='mx-auto size-4 text-green-600'
+                        aria-label='В закупке'
+                      />
+                    ) : (
+                      '—'
+                    )}
+                  </td>
                 </tr>
               );
             })}
