@@ -53,7 +53,7 @@ export default async function SpecificationPage({
       />
       {/* Обе таблицы тянутся до ширины более широкой из них. */}
       <main className='flex w-fit max-w-full flex-col gap-2 p-2 *:w-full sm:p-4'>
-        <SpecificationView totals={totals}>
+        <SpecificationView projectId={id} totals={totals}>
           <SpecificationTable
             projectId={id}
             groupId={null}

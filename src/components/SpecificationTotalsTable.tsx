@@ -3,7 +3,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { SpecificationTotal } from '@/lib/specification';
 import { ShoppingCart, X } from 'lucide-react';
 
-function totalKey(total: SpecificationTotal) {
+export function totalKey(total: SpecificationTotal) {
   return `total:${total.kind}:${total.model ?? ''}`;
 }
 
@@ -14,6 +14,11 @@ export type TotalsSelection = {
   toggleSelecting: () => void;
   selected: Set<string>;
   setSelected: (keys: string[], checked: boolean) => void;
+  /// Добавить выбранные строки в закупку.
+  add: () => void;
+  isPending: boolean;
+  /// Итог последнего добавления или его ошибка.
+  message: { ok: boolean; text: string } | null;
 };
 
 /// Итоговая спецификация проекта: позиции всех групп и общие, сложенные по
@@ -50,13 +55,25 @@ export function SpecificationTotalsTable({
             </Button>
             {selecting && (
               <>
-                <Button size='sm' disabled={selected.size === 0}>
+                <Button
+                  size='sm'
+                  disabled={selected.size === 0 || selection.isPending}
+                  onClick={selection.add}
+                >
                   Добавить
                 </Button>
                 <span className='text-sm text-neutral-500'>
                   Выбрано: {selected.size}
                 </span>
               </>
+            )}
+            {selection.message && (
+              <span
+                role={selection.message.ok ? 'status' : 'alert'}
+                className={`text-sm ${selection.message.ok ? 'text-neutral-500' : 'text-red-600'}`}
+              >
+                {selection.message.text}
+              </span>
             )}
           </>
         )}
