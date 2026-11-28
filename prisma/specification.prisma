@@ -1,23 +1,41 @@
 // Equipment catalog (kinds, models, typical kits) and the specification of
 // what goes on each TI group or on the project as a whole.
 
+/// Категория оборудования: «Приборы учета», «Связь», «Кабели». Группирует виды
+/// в справочнике; общая на все проекты, как и сами виды.
+model EquipmentCategory {
+  id        String          @id @default(cuid())
+  /// Уникально как записано; набранное чуть иначе узнаёт код (см. equipmentKey
+  /// в src/lib/equipment.ts), как и у вида.
+  name      String          @unique
+  kinds     EquipmentKind[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
 /// Вид оборудования: GPRS терминал, Антенна, Прибор учета. Справочник общий
 /// на все проекты: позиции спецификации выбирают вид из него, а не пишут
 /// текстом, — иначе итог по проекту развалился бы на «Автомат 2х полюсный» и
 /// «Автомат 2х полюсный » с пробелом.
 model EquipmentKind {
-  id        String              @id @default(cuid())
+  id         String              @id @default(cuid())
   /// Уникально как записано. Набранное чуть иначе — с другим регистром или
   /// кириллической буквой вместо латинской — узнаёт код (см. equipmentKey в
   /// src/lib/equipment.ts), а не база.
-  name      String              @unique
+  name       String              @unique
   /// Ед. изм. вида, а не позиции: кабель всегда в метрах, терминал — в штуках.
-  unit      String
-  models    EquipmentModel[]
-  items     SpecificationItem[]
-  kitItems  EquipmentKitItem[]
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
+  unit       String
+  /// Необязательна: виды, что были до категорий, остаются без неё. Restrict —
+  /// категорию с видами не удалить, виды пришлось бы бросить без категории.
+  categoryId String?
+  category   EquipmentCategory?  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  models     EquipmentModel[]
+  items      SpecificationItem[]
+  kitItems   EquipmentKitItem[]
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  @@index([categoryId])
 }
 
 /// Марка внутри вида: iRZ ATM42.B у GPRS терминала, ПСЧ-4ТМ.05МД.21 у прибора
