@@ -19,10 +19,14 @@ export default async function EquipmentsPage() {
       id: true,
       name: true,
       unit: true,
-      _count: { select: { items: true } },
+      _count: { select: { items: true, kitItems: true } },
       models: {
         orderBy: { name: 'asc' },
-        select: { id: true, name: true, _count: { select: { items: true } } },
+        select: {
+          id: true,
+          name: true,
+          _count: { select: { items: true, kitItems: true } },
+        },
       },
     },
   });
