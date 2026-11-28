@@ -113,6 +113,7 @@ export function SpecificationView({
                 <th className='w-24 px-2 py-1 text-center font-medium'>
                   Ед. изм.
                 </th>
+                <th className='px-2 py-1 text-left font-medium'>Категория</th>
               </tr>
             </thead>
             <tbody>
@@ -152,6 +153,7 @@ export function SpecificationView({
                       )}
                     </td>
                     <td className='px-2 py-1 text-center'>{total.unit}</td>
+                    <td className='px-2 py-1'>{total.category ?? '—'}</td>
                   </tr>
                 );
               })}

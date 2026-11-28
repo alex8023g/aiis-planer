@@ -22,6 +22,7 @@ export type EquipmentKindOption = {
 /// Строка итога проекта: позиции одного вида и марки, сложенные со всех групп.
 export type SpecificationTotal = {
   kind: string;
+  category: string | null;
   model: string | null;
   quantity: number;
   unit: string;
@@ -96,7 +97,14 @@ export async function getSpecificationTotals(
     where: { projectId },
     select: {
       quantity: true,
-      kind: { select: { id: true, name: true, unit: true } },
+      kind: {
+        select: {
+          id: true,
+          name: true,
+          unit: true,
+          category: { select: { name: true } },
+        },
+      },
       model: { select: { id: true, name: true } },
     },
   });
@@ -106,6 +114,7 @@ export async function getSpecificationTotals(
     const key = `${item.kind.id}:${item.model?.id ?? ''}`;
     const total = totals.get(key) ?? {
       kind: item.kind.name,
+      category: item.kind.category?.name ?? null,
       model: item.model?.name ?? null,
       quantity: 0,
       unit: item.kind.unit,
@@ -118,8 +127,11 @@ export async function getSpecificationTotals(
     totals.set(key, total);
   }
 
+  /// Сначала по категории (виды без категории — в конце), затем по виду.
   return [...totals.values()].sort(
     (a, b) =>
+      Number(a.category === null) - Number(b.category === null) ||
+      (a.category ?? '').localeCompare(b.category ?? '', 'ru') ||
       a.kind.localeCompare(b.kind, 'ru') ||
       (a.model ?? '').localeCompare(b.model ?? '', 'ru'),
   );
