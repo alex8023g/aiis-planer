@@ -39,9 +39,7 @@ export function SpecificationTotalsTable({
   return (
     <section className='overflow-x-auto rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900'>
       <div className='mb-2 flex flex-wrap items-center gap-2'>
-        <h2 className='text-sm font-semibold'>
-          Итоговая спецификация (автоматизация опроса ТИ)
-        </h2>
+        <h2 className='text-sm font-semibold'>Итоговая спецификация</h2>
         {selection && (
           <>
             <Button

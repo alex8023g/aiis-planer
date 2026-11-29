@@ -9,7 +9,7 @@ import {
 } from '@/components/SpecificationTotalsTable';
 import type { SpecificationTotal } from '@/lib/specification';
 
-/// Общие позиции и итоговая спецификация. Выбор строк для закупки — только в
+/// Итоговая спецификация, за ней общие позиции и группы. Выбор строк для закупки — только в
 /// итоге: кнопка в его шапке открывает у каждой строки чекбокс слева.
 /// Блоки отдаются фрагментом, чтобы остаться прямыми детьми <main> страницы.
 export function SpecificationView({
@@ -19,7 +19,8 @@ export function SpecificationView({
 }: {
   projectId: string;
   totals: SpecificationTotal[];
-  /// Общие позиции проекта: серверная страница вставляет их перед итогом.
+  /// Общие позиции проекта и спецификации групп: серверная страница
+  /// вставляет их после итога.
   children: ReactNode;
 }) {
   const [selecting, setSelecting] = useState(false);
@@ -75,7 +76,6 @@ export function SpecificationView({
 
   return (
     <>
-      {children}
       <SpecificationTotalsTable
         totals={totals}
         selection={{
@@ -88,6 +88,7 @@ export function SpecificationView({
           message,
         }}
       />
+      {children}
     </>
   );
 }

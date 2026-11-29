@@ -75,6 +75,40 @@ export async function getGroupSpecification(
   return items.map(toRow);
 }
 
+/// Спецификация группы ТИ вместе с номерами её ТИ — для показа на странице
+/// спецификации проекта.
+export type GroupSpecification = {
+  groupId: string;
+  tiNumbers: string[];
+  rows: SpecificationRow[];
+};
+
+/// Спецификации всех групп проекта, в порядке ТИ в опросе: группа стоит там,
+/// где её первая ТИ. Группы, из которых ушли все ТИ, не показываем.
+export async function getGroupSpecifications(
+  projectId: string,
+): Promise<GroupSpecification[]> {
+  const groups = await prisma.tiGroup.findMany({
+    where: { projectId, tis: { some: {} } },
+    select: {
+      id: true,
+      tis: {
+        orderBy: { position: 'asc' },
+        select: { number: true, position: true },
+      },
+      specification: { orderBy: { position: 'asc' }, select: rowSelect },
+    },
+  });
+
+  return groups
+    .sort((a, b) => a.tis[0].position - b.tis[0].position)
+    .map((group) => ({
+      groupId: group.id,
+      tiNumbers: group.tis.map((ti) => ti.number),
+      rows: group.specification.map(toRow),
+    }));
+}
+
 /// Позиции проекта целиком, не привязанные к группе: расходные материалы на
 /// все объекты сразу.
 export async function getProjectSpecification(
