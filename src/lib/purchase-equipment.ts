@@ -18,6 +18,38 @@ export type ProjectPurchase = {
   rows: PurchaseRow[];
 };
 
+export type PurchaseSummaryRow = Omit<PurchaseRow, 'id' | 'note'>;
+
+/// Сводка по всем проектам: одинаковые вид, марка и единица измерения
+/// суммируются. Порядок — по первому появлению; количество null, если оно не
+/// задано ни в одной из объединённых строк.
+export function summarizePurchases(
+  purchases: ProjectPurchase[],
+): PurchaseSummaryRow[] {
+  const summary = new Map<string, PurchaseSummaryRow>();
+
+  for (const { rows } of purchases) {
+    for (const row of rows) {
+      const key = JSON.stringify([row.kind, row.model, row.unit]);
+      const existing = summary.get(key);
+
+      if (!existing) {
+        summary.set(key, {
+          kind: row.kind,
+          model: row.model,
+          category: row.category,
+          quantity: row.quantity,
+          unit: row.unit,
+        });
+      } else if (row.quantity !== null) {
+        existing.quantity = (existing.quantity ?? 0) + row.quantity;
+      }
+    }
+  }
+
+  return [...summary.values()];
+}
+
 /// Закупка по проектам: только проекты, где она уже есть, в порядке создания
 /// проектов, строки — в порядке закупки. Видимость та же, что у списка
 /// проектов: pending не видит ничего.
