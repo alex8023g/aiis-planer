@@ -155,10 +155,44 @@ model PurchaseEquipmentItem {
   note      String?
   /// Порядок в закупке проекта.
   position  Int
+  supplyId  String?
+  supply    Supply?         @relation(fields: [supplyId], references: [id], onDelete: Cascade)
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
 
   @@index([projectId])
   @@index([kindId])
   @@index([modelId])
+}
+
+enum SupplyStatus {
+  NOT_STARTED
+  INVOICE_REQUESTED
+  INVOICE_RECEIVED
+  INVOICE_PAYING
+  INVOICE_PAID
+  INVOICE_CANCELLED
+  EQUIPMENT_EN_ROUTE_TO_EPR
+  EQUIPMENT_RECEIVED_AT_EPR
+  EQUIPMENT_EN_ROUTE_TO_OBJECT
+  EQUIPMENT_RECEIVED_AT_OBJECT
+}
+
+model Supplier {
+  id           String   @id @default(cuid())
+  name         String
+  officialName String?
+  supplies     Supply[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Supply {
+  id            String                  @id @default(cuid())
+  supplierId    String
+  supplier      Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  purchaseItems PurchaseEquipmentItem[]
+  status        SupplyStatus
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
 }
