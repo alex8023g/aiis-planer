@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache';
 
+import { SupplyStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
 import { requireProjectEditor } from '@/lib/projects';
 import type { ActionResult } from '@/lib/types';
@@ -114,6 +115,37 @@ export async function addToPurchase(
 }
 
 const MAX_SUPPLIER_NAME = 200;
+
+/// Сменить статус поставки. Поставка общая для позиций из разных проектов,
+/// поэтому доступ проверяется к каждому из них: менять статус вправе только тот,
+/// кто может менять все эти проекты.
+export async function updateSupplyStatus(
+  supplyId: string,
+  status: SupplyStatus,
+): Promise<ActionResult> {
+  if (!Object.values(SupplyStatus).includes(status)) {
+    return { ok: false, error: 'Неизвестный статус' };
+  }
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { supplyId },
+    select: { projectId: true },
+  });
+
+  if (items.length === 0) return { ok: false, error: 'Поставка не найдена' };
+
+  for (const projectId of new Set(items.map((item) => item.projectId))) {
+    const allowed = await requireProjectEditor(projectId);
+
+    if (!allowed.ok) return allowed;
+  }
+
+  await prisma.supply.update({ where: { id: supplyId }, data: { status } });
+
+  refresh();
+
+  return { ok: true };
+}
 
 /// Назначить поставщика выбранным позициям закупки: заводится одна поставка
 /// (статус «Не начато»), в неё входят все выбранные позиции. Позиции могут быть

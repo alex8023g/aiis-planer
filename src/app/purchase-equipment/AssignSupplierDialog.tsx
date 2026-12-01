@@ -63,7 +63,7 @@ export function AssignSupplierDialog({
       <DialogTrigger
         render={
           <Button type='button' size='sm'>
-            Добавить поставщика
+            Организовать поставку
           </Button>
         }
       />
