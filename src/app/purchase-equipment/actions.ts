@@ -4,6 +4,7 @@ import { refresh } from 'next/cache';
 
 import { prisma } from '@/lib/prisma';
 import { requireProjectEditor } from '@/lib/projects';
+import type { ActionResult } from '@/lib/types';
 
 /// Строка итоговой спецификации, выбранная для закупки: вид и марка как в
 /// итоге. Кол-во с браузера не берём — считаем заново по спецификации.
@@ -110,4 +111,67 @@ export async function addToPurchase(
   refresh();
 
   return { ok: true, added, skipped: lines.size - added };
+}
+
+const MAX_SUPPLIER_NAME = 200;
+
+/// Назначить поставщика выбранным позициям закупки: заводится одна поставка
+/// (статус «Не начато»), в неё входят все выбранные позиции. Позиции могут быть
+/// из разных проектов, поэтому доступ проверяется к каждому. У позиции, где
+/// поставка уже есть, её не перезаписываем — это ошибка, а не тихий пропуск.
+export async function assignSupplier(
+  itemIds: string[],
+  supplierName: string,
+): Promise<ActionResult> {
+  const name = supplierName.trim();
+
+  if (name === '') return { ok: false, error: 'Укажите поставщика' };
+  if (name.length > MAX_SUPPLIER_NAME) {
+    return { ok: false, error: `Не больше ${MAX_SUPPLIER_NAME} символов` };
+  }
+  if (itemIds.length === 0) return { ok: false, error: 'Ничего не выбрано' };
+  if (itemIds.length > MAX_ITEMS) {
+    return { ok: false, error: `Не больше ${MAX_ITEMS} позиций` };
+  }
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { id: { in: itemIds } },
+    select: { id: true, projectId: true, supplyId: true },
+  });
+
+  if (items.length !== new Set(itemIds).size) {
+    return { ok: false, error: 'Позиции не найдены — обновите страницу' };
+  }
+
+  for (const projectId of new Set(items.map((item) => item.projectId))) {
+    const allowed = await requireProjectEditor(projectId);
+
+    if (!allowed.ok) return allowed;
+  }
+
+  if (items.some((item) => item.supplyId !== null)) {
+    return {
+      ok: false,
+      error: 'У части позиций поставка уже есть — обновите страницу',
+    };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const supplier =
+      (await tx.supplier.findFirst({
+        where: { name: { equals: name, mode: 'insensitive' } },
+      })) ?? (await tx.supplier.create({ data: { name } }));
+    const supply = await tx.supply.create({
+      data: { supplierId: supplier.id, status: 'NOT_STARTED' },
+    });
+
+    await tx.purchaseEquipmentItem.updateMany({
+      where: { id: { in: items.map((item) => item.id) }, supplyId: null },
+      data: { supplyId: supply.id },
+    });
+  });
+
+  refresh();
+
+  return { ok: true };
 }
