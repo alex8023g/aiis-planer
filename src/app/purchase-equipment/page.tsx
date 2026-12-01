@@ -1,7 +1,11 @@
 import Link from 'next/link';
 
 import { Header } from '@/components/Header';
-import { getPurchases, summarizePurchases } from '@/lib/purchase-equipment';
+import {
+  getPurchases,
+  summarizePurchases,
+  supplyStatusLabels,
+} from '@/lib/purchase-equipment';
 import { requireUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -49,6 +53,10 @@ export default async function PurchaseEquipmentPage() {
                     Ед. изм.
                   </th>
                   <th className='px-2 py-1 text-left font-medium'>Категория</th>
+                  <th className='px-2 py-1 text-left font-medium'>Поставщик</th>
+                  <th className='px-2 py-1 text-left font-medium'>
+                    Статус поставки
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -65,6 +73,14 @@ export default async function PurchaseEquipmentPage() {
                     </td>
                     <td className='px-2 py-1 text-center'>{row.unit}</td>
                     <td className='px-2 py-1'>{row.category ?? '—'}</td>
+                    <td className='px-2 py-1'>{row.supplier ?? '—'}</td>
+                    <td className='px-2 py-1'>
+                      {row.supplyStatuses.length > 0
+                        ? row.supplyStatuses
+                            .map((status) => supplyStatusLabels[status])
+                            .join(', ')
+                        : '—'}
+                    </td>
                   </tr>
                 ))}
               </tbody>

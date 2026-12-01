@@ -1,6 +1,23 @@
+import { SupplyStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
 import type { SessionUser } from '@/lib/session';
 import { UserRole } from '@/lib/types';
+
+/// Подписи статусов поставки; порядок ключей — порядок этапов поставки.
+export const supplyStatusLabels: Record<SupplyStatus, string> = {
+  NOT_STARTED: 'Не начато',
+  INVOICE_REQUESTED: 'Счёт запрошен',
+  INVOICE_RECEIVED: 'Счёт получен',
+  INVOICE_PAYING: 'Счёт оплачивается',
+  INVOICE_PAID: 'Счёт оплачен',
+  INVOICE_CANCELLED: 'Счёт аннулирован',
+  EQUIPMENT_EN_ROUTE_TO_EPR: 'Оборудование в пути на ЭПР',
+  EQUIPMENT_RECEIVED_AT_EPR: 'Оборудование получено на ЭПР',
+  EQUIPMENT_EN_ROUTE_TO_OBJECT: 'Оборудование в пути на объект',
+  EQUIPMENT_RECEIVED_AT_OBJECT: 'Оборудование получено на объекте',
+};
+
+const supplyStatusOrder = Object.keys(supplyStatusLabels) as SupplyStatus[];
 
 export type PurchaseRow = {
   id: string;
@@ -10,6 +27,8 @@ export type PurchaseRow = {
   quantity: number | null;
   unit: string;
   note: string | null;
+  supplier: string | null;
+  supplyStatus: SupplyStatus | null;
 };
 
 export type ProjectPurchase = {
@@ -18,15 +37,31 @@ export type ProjectPurchase = {
   rows: PurchaseRow[];
 };
 
-export type PurchaseSummaryRow = Omit<PurchaseRow, 'id' | 'note'>;
+/// Статусов несколько, если одинаковая позиция из разных проектов закуплена
+/// в разных поставках.
+export type PurchaseSummaryRow = Omit<
+  PurchaseRow,
+  'id' | 'note' | 'supplyStatus'
+> & {
+  supplier: string | null;
+  supplyStatuses: SupplyStatus[];
+};
 
 /// Сводка по всем проектам: одинаковые вид, марка и единица измерения
-/// суммируются. Порядок — по первому появлению; количество null, если оно не
-/// задано ни в одной из объединённых строк.
+/// суммируются. Порядок — по категории, затем по наименованию (строки без
+/// категории в конце), затем по марке; количество null, если оно не задано ни
+/// в одной из объединённых строк.
 export function summarizePurchases(
   purchases: ProjectPurchase[],
 ): PurchaseSummaryRow[] {
-  const summary = new Map<string, PurchaseSummaryRow>();
+  type SummaryValue = Omit<
+    PurchaseSummaryRow,
+    'supplier' | 'supplyStatuses'
+  > & {
+    suppliers: Set<string>;
+    statuses: Set<SupplyStatus>;
+  };
+  const summary = new Map<string, SummaryValue>();
 
   for (const { rows } of purchases) {
     for (const row of rows) {
@@ -40,14 +75,47 @@ export function summarizePurchases(
           category: row.category,
           quantity: row.quantity,
           unit: row.unit,
+          suppliers: new Set(),
+          statuses: new Set(),
         });
       } else if (row.quantity !== null) {
         existing.quantity = (existing.quantity ?? 0) + row.quantity;
       }
+
+      if (row.supplier) {
+        summary.get(key)?.suppliers.add(row.supplier);
+      }
+
+      if (row.supplyStatus) {
+        summary.get(key)?.statuses.add(row.supplyStatus);
+      }
     }
   }
 
-  return [...summary.values()];
+  const collator = new Intl.Collator('ru');
+
+  return [...summary.values()]
+    .map(({ suppliers, statuses, ...row }) => ({
+      ...row,
+      supplier:
+        [...suppliers].sort((a, b) => collator.compare(a, b)).join(', ') ||
+        null,
+      supplyStatuses: supplyStatusOrder.filter((status) =>
+        statuses.has(status),
+      ),
+    }))
+    .sort((a, b) => {
+      if (a.category !== b.category) {
+        if (a.category === null) return 1;
+        if (b.category === null) return -1;
+        return collator.compare(a.category, b.category);
+      }
+
+      return (
+        collator.compare(a.kind, b.kind) ||
+        collator.compare(a.model ?? '', b.model ?? '')
+      );
+    });
 }
 
 /// Закупка по проектам: только проекты, где она уже есть, в порядке создания
@@ -73,6 +141,9 @@ export async function getPurchases(
         },
       },
       model: { select: { name: true } },
+      supply: {
+        select: { status: true, supplier: { select: { name: true } } },
+      },
     },
   });
   const purchases = new Map<string, ProjectPurchase>();
@@ -92,6 +163,8 @@ export async function getPurchases(
       quantity: item.quantity,
       unit: item.kind.unit,
       note: item.note,
+      supplier: item.supply?.supplier.name ?? null,
+      supplyStatus: item.supply?.status ?? null,
     });
     purchases.set(item.project.id, purchase);
   }
