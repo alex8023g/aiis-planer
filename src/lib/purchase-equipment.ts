@@ -38,126 +38,108 @@ export type ProjectPurchase = {
   rows: PurchaseRow[];
 };
 
-/// Статусов несколько, если одинаковая позиция из разных проектов закуплена
-/// в разных поставках.
-export type PurchaseSummaryRow = Omit<
+export type PurchaseSummaryRow = Pick<
   PurchaseRow,
-  'id' | 'note' | 'supplyStatus' | 'supplyId'
+  'kind' | 'model' | 'category' | 'quantity' | 'unit'
 > & {
-  supplier: string | null;
-  supplyStatuses: SupplyStatus[];
   /// Позиции закупки, слитые в эту строку: по ним выбранной строке назначают
   /// поставщика.
   itemIds: string[];
-  /// Хотя бы у одной из слитых позиций уже есть поставка.
-  hasSupply: boolean;
-  /// Одинаковый ключ — одинаковый набор поставок (с пометкой, если часть
-  /// позиций строки без поставки): такие соседние строки таблица сливает в
-  /// общие ячейки поставщика и статуса. null — поставки нет вовсе.
-  supplyKey: string | null;
 };
 
-/// Сводка по всем проектам: одинаковые вид, марка и единица измерения
-/// суммируются. Порядок — сначала строки с поставками, сгруппированные по
-/// набору поставок (по поставщику), чтобы строки одной поставки шли подряд и
-/// сливались; строки без поставки — в конце. Внутри группы — по категории, затем
-/// по наименованию (строки без категории в конце), затем по марке; количество
-/// null, если оно не задано ни в одной из объединённых строк.
-export function summarizePurchases(
-  purchases: ProjectPurchase[],
-): PurchaseSummaryRow[] {
-  type SummaryValue = Omit<
-    PurchaseSummaryRow,
-    'supplier' | 'supplyStatuses' | 'hasSupply' | 'supplyKey'
-  > & {
-    suppliers: Set<string>;
-    statuses: Set<SupplyStatus>;
-    supplyIds: Set<string>;
-    hasUnsupplied: boolean;
-  };
-  const summary = new Map<string, SummaryValue>();
+/// Одна поставка: поставщик, статус и её позиции, сложенные так же, как в
+/// сводке.
+export type SupplyGroup = {
+  supplyId: string;
+  supplier: string;
+  status: SupplyStatus;
+  rows: PurchaseSummaryRow[];
+};
 
-  for (const { rows } of purchases) {
-    for (const row of rows) {
-      const key = JSON.stringify([row.kind, row.model, row.unit]);
-      const existing = summary.get(key);
+const collator = new Intl.Collator('ru');
 
-      if (!existing) {
-        summary.set(key, {
-          kind: row.kind,
-          model: row.model,
-          category: row.category,
-          quantity: row.quantity,
-          unit: row.unit,
-          itemIds: [],
-          suppliers: new Set(),
-          statuses: new Set(),
-          supplyIds: new Set(),
-          hasUnsupplied: false,
-        });
-      } else if (row.quantity !== null) {
-        existing.quantity = (existing.quantity ?? 0) + row.quantity;
-      }
+/// Складывает позиции: одинаковые вид, марка и единица измерения суммируются.
+/// Порядок — по категории (строки без категории в конце), затем по
+/// наименованию, затем по марке; количество null, если оно не задано ни в
+/// одной из объединённых позиций.
+function mergeRows(rows: PurchaseRow[]): PurchaseSummaryRow[] {
+  const merged = new Map<string, PurchaseSummaryRow>();
 
-      const value = summary.get(key);
+  for (const row of rows) {
+    const key = JSON.stringify([row.kind, row.model, row.unit]);
+    const existing = merged.get(key);
 
-      value?.itemIds.push(row.id);
+    if (!existing) {
+      merged.set(key, {
+        kind: row.kind,
+        model: row.model,
+        category: row.category,
+        quantity: row.quantity,
+        unit: row.unit,
+        itemIds: [row.id],
+      });
+      continue;
+    }
 
-      if (row.supplier) {
-        value?.suppliers.add(row.supplier);
-      }
+    existing.itemIds.push(row.id);
 
-      if (row.supplyStatus) {
-        value?.statuses.add(row.supplyStatus);
-      }
-
-      if (row.supplyId) {
-        value?.supplyIds.add(row.supplyId);
-      } else if (value) {
-        value.hasUnsupplied = true;
-      }
+    if (row.quantity !== null) {
+      existing.quantity = (existing.quantity ?? 0) + row.quantity;
     }
   }
 
-  const collator = new Intl.Collator('ru');
+  return [...merged.values()].sort((a, b) => {
+    if (a.category !== b.category) {
+      if (a.category === null) return 1;
+      if (b.category === null) return -1;
+      return collator.compare(a.category, b.category);
+    }
 
-  return [...summary.values()]
-    .map(({ suppliers, statuses, supplyIds, hasUnsupplied, ...row }) => ({
-      ...row,
-      supplier:
-        [...suppliers].sort((a, b) => collator.compare(a, b)).join(', ') ||
-        null,
-      supplyStatuses: supplyStatusOrder.filter((status) =>
-        statuses.has(status),
-      ),
-      hasSupply: supplyIds.size > 0,
-      supplyKey:
-        supplyIds.size > 0
-          ? [...supplyIds].sort().join(',') + (hasUnsupplied ? '+' : '')
-          : null,
-    }))
-    .sort((a, b) => {
-      if (a.supplyKey !== b.supplyKey) {
-        if (a.supplyKey === null) return 1;
-        if (b.supplyKey === null) return -1;
+    return (
+      collator.compare(a.kind, b.kind) ||
+      collator.compare(a.model ?? '', b.model ?? '')
+    );
+  });
+}
 
-        return (
-          collator.compare(a.supplier ?? '', b.supplier ?? '') ||
-          (a.supplyKey < b.supplyKey ? -1 : 1)
-        );
-      }
+/// Сводка по всем проектам — только позиции без поставки: те, что уже в
+/// поставке, показывает summarizeSupplies.
+export function summarizePurchases(
+  purchases: ProjectPurchase[],
+): PurchaseSummaryRow[] {
+  return mergeRows(
+    purchases.flatMap(({ rows }) => rows.filter((row) => !row.supplyId)),
+  );
+}
 
-      if (a.category !== b.category) {
-        if (a.category === null) return 1;
-        if (b.category === null) return -1;
-        return collator.compare(a.category, b.category);
-      }
+/// Позиции с поставкой, по поставкам: сначала по имени поставщика, затем по
+/// этапу поставки (как в supplyStatusLabels), затем по id для стабильности.
+export function summarizeSupplies(purchases: ProjectPurchase[]): SupplyGroup[] {
+  const bySupply = new Map<string, PurchaseRow[]>();
 
-      return (
-        collator.compare(a.kind, b.kind) ||
-        collator.compare(a.model ?? '', b.model ?? '')
-      );
-    });
+  for (const { rows } of purchases) {
+    for (const row of rows) {
+      if (!row.supplyId) continue;
+
+      bySupply.set(row.supplyId, [...(bySupply.get(row.supplyId) ?? []), row]);
+    }
+  }
+
+  return [...bySupply.entries()]
+    .flatMap(([supplyId, rows]) => {
+      const { supplier, supplyStatus } = rows[0];
+
+      return supplier && supplyStatus
+        ? [{ supplyId, supplier, status: supplyStatus, rows: mergeRows(rows) }]
+        : [];
+    })
+    .sort(
+      (a, b) =>
+        collator.compare(a.supplier, b.supplier) ||
+        supplyStatusOrder.indexOf(a.status) -
+          supplyStatusOrder.indexOf(b.status) ||
+        collator.compare(a.supplyId, b.supplyId),
+    );
 }
 
 /// Имена поставщиков для подсказки в окне «Добавить поставщика».

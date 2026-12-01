@@ -8,8 +8,7 @@ import { Check, Pencil } from 'lucide-react';
 
 import { AssignSupplierDialog } from './AssignSupplierDialog';
 
-/// Строка сводки для показа: статусы поставки уже подписаны на сервере, чтобы
-/// клиентский код не тянул за собой prisma из lib/purchase-equipment.
+/// Строка сводки для показа: без поставки, поэтому поставщика и статуса нет.
 export type SummaryDisplayRow = {
   key: string;
   kind: string;
@@ -17,18 +16,13 @@ export type SummaryDisplayRow = {
   quantity: number | null;
   unit: string;
   category: string | null;
-  supplier: string | null;
-  statusLabel: string;
   itemIds: string[];
-  hasSupply: boolean;
-  /// Соседние строки с одним ключом показывают поставщика и статус общей
-  /// ячейкой; null — поставки нет.
-  supplyKey: string | null;
 };
 
-/// Сводка по всем проектам. «Редактировать» включает режим, где слева у каждой
-/// строки появляется чекбокс: можно выбрать одну или несколько строк. Если ни у
-/// одной выбранной строки нет поставки, можно добавить им поставщика.
+/// Сводка по всем проектам: позиции, которым ещё не назначен поставщик.
+/// «Редактировать» включает режим, где слева у каждой строки появляется
+/// чекбокс: можно выбрать одну или несколько строк и добавить им поставщика —
+/// они уйдут в таблицу поставок.
 export function PurchaseSummaryTable({
   rows,
   suppliers,
@@ -42,21 +36,7 @@ export function PurchaseSummaryTable({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const selectedRows = rows.filter((row) => selected.has(row.key));
   const selectedCount = selectedRows.length;
-  const canAssignSupplier =
-    canEdit && selectedCount > 0 && selectedRows.every((row) => !row.hasSupply);
-  /// Сколько строк занимает ячейка поставщика и статуса, начатая в этой строке;
-  /// 0 — строка уже покрыта ячейкой выше. Одинаковый supplyKey у соседних
-  /// строк (их порядок задаёт summarizePurchases) — одна общая поставка.
-  const spans = rows.map((row, index) => {
-    if (row.supplyKey === null) return 1;
-    if (rows[index - 1]?.supplyKey === row.supplyKey) return 0;
-
-    let span = 1;
-
-    while (rows[index + span]?.supplyKey === row.supplyKey) span++;
-
-    return span;
-  });
+  const canAssignSupplier = canEdit && selectedCount > 0;
 
   function toggleEditing() {
     setEditing((value) => !value);
@@ -135,8 +115,6 @@ export function PurchaseSummaryTable({
             <th className='w-28 px-2 py-1 text-center font-medium'>Кол-во</th>
             <th className='w-24 px-2 py-1 text-center font-medium'>Ед. изм.</th>
             <th className='px-2 py-1 text-left font-medium'>Категория</th>
-            <th className='px-2 py-1 text-left font-medium'>Поставщик</th>
-            <th className='px-2 py-1 text-left font-medium'>Статус поставки</th>
           </tr>
         </thead>
         <tbody>
@@ -168,36 +146,6 @@ export function PurchaseSummaryTable({
               <td className='px-2 py-1 text-center'>{row.quantity ?? '—'}</td>
               <td className='px-2 py-1 text-center'>{row.unit}</td>
               <td className='px-2 py-1'>{row.category ?? '—'}</td>
-              {spans[index] > 0 && (
-                <>
-                  {[row.supplier ?? '—', row.statusLabel].map((text, cell) => (
-                    <td
-                      key={cell}
-                      rowSpan={spans[index]}
-                      className={`px-2 py-1 ${spans[index] > 1 ? 'border-l border-neutral-200 align-middle dark:border-neutral-800' : ''}`}
-                      onClick={
-                        editing && spans[index] > 1
-                          ? (event) => {
-                              /// Общая ячейка переключает всю свою поставку сразу.
-                              event.stopPropagation();
-
-                              const keys = rows
-                                .slice(index, index + spans[index])
-                                .map(({ key }) => key);
-
-                              select(
-                                keys,
-                                !keys.every((key) => selected.has(key)),
-                              );
-                            }
-                          : undefined
-                      }
-                    >
-                      {text}
-                    </td>
-                  ))}
-                </>
-              )}
             </tr>
           ))}
         </tbody>

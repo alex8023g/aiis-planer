@@ -5,6 +5,7 @@ import {
   getPurchases,
   getSupplierNames,
   summarizePurchases,
+  summarizeSupplies,
   supplyStatusLabels,
 } from '@/lib/purchase-equipment';
 import { canEdit, requireUser } from '@/lib/session';
@@ -15,12 +16,13 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Закупка оборудования' };
 
-/// Закупка оборудования: сводная таблица по всем проектам, затем по таблице на
-/// проект, где закупка уже есть.
+/// Закупка оборудования: сводка по всем проектам (позиции без поставщика),
+/// таблица поставок, затем по таблице на проект, где закупка уже есть.
 export default async function PurchaseEquipmentPage() {
   const user = await requireUser();
   const purchases = await getPurchases(user);
   const summary = summarizePurchases(purchases);
+  const supplies = summarizeSupplies(purchases);
   const suppliers = await getSupplierNames();
 
   return (
@@ -33,6 +35,81 @@ export default async function PurchaseEquipmentPage() {
             спецификации проекта.
           </p>
         )}
+        {supplies.length > 0 && (
+          <section className='overflow-x-auto rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900'>
+            <h2 className='mb-2 text-sm font-semibold'>Поставки</h2>
+            <table className='w-full border-collapse text-sm'>
+              <thead className='bg-neutral-100 dark:bg-neutral-800'>
+                <tr>
+                  <th className='w-px px-2 py-1 text-center font-medium whitespace-nowrap'>
+                    №
+                  </th>
+                  <th className='px-2 py-1 text-left font-medium'>
+                    Наименование
+                  </th>
+                  <th className='px-2 py-1 text-left font-medium'>
+                    Марка / характеристика
+                  </th>
+                  <th className='w-28 px-2 py-1 text-center font-medium'>
+                    Кол-во
+                  </th>
+                  <th className='w-24 px-2 py-1 text-center font-medium'>
+                    Ед. изм.
+                  </th>
+                  <th className='px-2 py-1 text-left font-medium'>Категория</th>
+                  <th className='px-2 py-1 text-left font-medium'>Поставщик</th>
+                  <th className='px-2 py-1 text-left font-medium'>
+                    Статус поставки
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {supplies.map(({ supplyId, supplier, status, rows }, group) => {
+                  /// Нумерация сквозная по всей таблице, а не по поставке.
+                  const offset = supplies
+                    .slice(0, group)
+                    .reduce((sum, { rows }) => sum + rows.length, 0);
+
+                  return rows.map((row, index) => (
+                    <tr
+                      key={`${supplyId}|${row.kind}|${row.model}|${row.unit}`}
+                      className={`border-neutral-200 dark:border-neutral-800 ${
+                        index === 0 ? 'border-t' : ''
+                      }`}
+                    >
+                      <td className='px-2 py-1 text-center'>
+                        {offset + index + 1}
+                      </td>
+                      <td className='px-2 py-1'>{row.kind}</td>
+                      <td className='px-2 py-1'>{row.model ?? '—'}</td>
+                      <td className='px-2 py-1 text-center'>
+                        {row.quantity ?? '—'}
+                      </td>
+                      <td className='px-2 py-1 text-center'>{row.unit}</td>
+                      <td className='px-2 py-1'>{row.category ?? '—'}</td>
+                      {index === 0 && (
+                        <>
+                          <td
+                            rowSpan={rows.length}
+                            className='border-l border-neutral-200 px-2 py-1 align-middle dark:border-neutral-800'
+                          >
+                            {supplier}
+                          </td>
+                          <td
+                            rowSpan={rows.length}
+                            className='border-l border-neutral-200 px-2 py-1 align-middle dark:border-neutral-800'
+                          >
+                            {supplyStatusLabels[status]}
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  ));
+                })}
+              </tbody>
+            </table>
+          </section>
+        )}
         {summary.length > 0 && (
           <PurchaseSummaryTable
             rows={summary.map((row) => ({
@@ -42,16 +119,7 @@ export default async function PurchaseEquipmentPage() {
               quantity: row.quantity,
               unit: row.unit,
               category: row.category,
-              supplier: row.supplier,
-              statusLabel:
-                row.supplyStatuses.length > 0
-                  ? row.supplyStatuses
-                      .map((status) => supplyStatusLabels[status])
-                      .join(', ')
-                  : '—',
               itemIds: row.itemIds,
-              hasSupply: row.hasSupply,
-              supplyKey: row.supplyKey,
             }))}
             suppliers={suppliers}
             canEdit={canEdit(user)}
