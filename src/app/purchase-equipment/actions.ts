@@ -114,6 +114,49 @@ export async function addToPurchase(
   return { ok: true, added, skipped: lines.size - added };
 }
 
+/// Убрать выбранные позиции из закупки. Позиции могут входить в поставки:
+/// поставка, что осталась без позиций, удаляется вместе с ними.
+export async function removeFromPurchase(
+  itemIds: string[],
+): Promise<ActionResult> {
+  if (itemIds.length === 0) return { ok: false, error: 'Ничего не выбрано' };
+  if (itemIds.length > MAX_ITEMS) {
+    return { ok: false, error: `Не больше ${MAX_ITEMS} позиций` };
+  }
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { id: { in: itemIds } },
+    select: { id: true, projectId: true, supplyId: true },
+  });
+
+  if (items.length !== new Set(itemIds).size) {
+    return { ok: false, error: 'Позиции не найдены — обновите страницу' };
+  }
+
+  for (const projectId of new Set(items.map((item) => item.projectId))) {
+    const allowed = await requireProjectEditor(projectId);
+
+    if (!allowed.ok) return allowed;
+  }
+
+  const supplyIds = [
+    ...new Set(items.flatMap((item) => (item.supplyId ? [item.supplyId] : []))),
+  ];
+
+  await prisma.$transaction(async (tx) => {
+    await tx.purchaseEquipmentItem.deleteMany({
+      where: { id: { in: items.map((item) => item.id) } },
+    });
+    await tx.supply.deleteMany({
+      where: { id: { in: supplyIds }, purchaseItems: { none: {} } },
+    });
+  });
+
+  refresh();
+
+  return { ok: true };
+}
+
 const MAX_SUPPLIER_NAME = 200;
 
 /// Сменить статус поставки. Поставка общая для позиций из разных проектов,

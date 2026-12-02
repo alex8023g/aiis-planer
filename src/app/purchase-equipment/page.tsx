@@ -1,5 +1,3 @@
-import Link from 'next/link';
-
 import { Header } from '@/components/Header';
 import type { SupplyStatus } from '@/generated/prisma/enums';
 import {
@@ -11,6 +9,7 @@ import {
 } from '@/lib/purchase-equipment';
 import { canEdit, requireUser } from '@/lib/session';
 
+import { ProjectPurchaseTable } from './ProjectPurchaseTable';
 import { PurchaseSummaryTable } from './PurchaseSummaryTable';
 import { SuppliesTable } from './SuppliesTable';
 
@@ -74,62 +73,21 @@ export default async function PurchaseEquipmentPage() {
           />
         )}
         {purchases.map(({ projectId, projectName, rows }) => (
-          <section
+          <ProjectPurchaseTable
             key={projectId}
-            className='overflow-x-auto rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900'
-          >
-            <h2 className='mb-2 text-sm font-semibold'>
-              <Link
-                href={`/projects/${projectId}/specification`}
-                className='hover:underline'
-              >
-                {projectName}
-              </Link>
-            </h2>
-            <table className='w-full border-collapse text-sm'>
-              <thead className='bg-neutral-100 dark:bg-neutral-800'>
-                <tr>
-                  <th className='w-px px-2 py-1 text-center font-medium whitespace-nowrap'>
-                    №
-                  </th>
-                  <th className='px-2 py-1 text-left font-medium'>
-                    Наименование
-                  </th>
-                  <th className='px-2 py-1 text-left font-medium'>
-                    Марка / характеристика
-                  </th>
-                  <th className='w-28 px-2 py-1 text-center font-medium'>
-                    Кол-во
-                  </th>
-                  <th className='w-24 px-2 py-1 text-center font-medium'>
-                    Ед. изм.
-                  </th>
-                  <th className='px-2 py-1 text-left font-medium'>Категория</th>
-                  <th className='px-2 py-1 text-left font-medium'>
-                    Примечание
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => (
-                  <tr
-                    key={row.id}
-                    className='border-t border-neutral-200 dark:border-neutral-800'
-                  >
-                    <td className='px-2 py-1 text-center'>{index + 1}</td>
-                    <td className='px-2 py-1'>{row.kind}</td>
-                    <td className='px-2 py-1'>{row.model ?? '—'}</td>
-                    <td className='px-2 py-1 text-center'>
-                      {row.quantity ?? '—'}
-                    </td>
-                    <td className='px-2 py-1 text-center'>{row.unit}</td>
-                    <td className='px-2 py-1'>{row.category ?? '—'}</td>
-                    <td className='px-2 py-1'>{row.note ?? ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+            projectId={projectId}
+            projectName={projectName}
+            canEdit={canEdit(user)}
+            rows={rows.map((row) => ({
+              id: row.id,
+              kind: row.kind,
+              model: row.model,
+              quantity: row.quantity,
+              unit: row.unit,
+              category: row.category,
+              note: row.note,
+            }))}
+          />
         ))}
       </main>
     </div>
