@@ -5,7 +5,10 @@ import { useState, useTransition } from 'react';
 import { updateSupplyStatus } from '@/app/purchase-equipment/actions';
 import { Button } from '@/components/ui/button';
 import type { SupplyStatus } from '@/generated/prisma/enums';
+import { cancellableSupplyStatuses } from '@/lib/supply-cancel';
 import { Check, Pencil } from 'lucide-react';
+
+import { CancelSupplyDialog } from './CancelSupplyDialog';
 
 /// Данные для показа: подписи статусов уже подставлены на сервере, чтобы
 /// клиентский код не тянул за собой prisma из lib/purchase-equipment.
@@ -87,23 +90,46 @@ export function SuppliesTable({
   canEdit: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const [selectedSupplyId, setSelectedSupplyId] = useState<string | null>(null);
+  const selectedGroup = groups.find(
+    (group) => group.supplyId === selectedSupplyId,
+  );
+  const canCancel =
+    editing &&
+    canEdit &&
+    selectedGroup !== undefined &&
+    cancellableSupplyStatuses.includes(selectedGroup.status);
+
+  function toggleEditing() {
+    setEditing((value) => !value);
+    setSelectedSupplyId(null);
+  }
 
   return (
     <section className='overflow-x-auto rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900'>
       <div className='mb-2 flex items-center justify-between gap-2'>
         <h2 className='text-sm font-semibold'>Поставки</h2>
-        {canEdit && (
-          <Button
-            type='button'
-            variant={editing ? 'default' : 'outline'}
-            size='sm'
-            aria-pressed={editing}
-            onClick={() => setEditing((value) => !value)}
-          >
-            {editing ? <Check /> : <Pencil />}
-            {editing ? 'Готово' : 'Редактировать'}
-          </Button>
-        )}
+        <div className='flex items-center gap-2'>
+          {canCancel && (
+            <CancelSupplyDialog
+              supplyId={selectedGroup.supplyId}
+              supplier={selectedGroup.supplier}
+              onCancelled={() => setSelectedSupplyId(null)}
+            />
+          )}
+          {canEdit && (
+            <Button
+              type='button'
+              variant={editing ? 'default' : 'outline'}
+              size='sm'
+              aria-pressed={editing}
+              onClick={toggleEditing}
+            >
+              {editing ? <Check /> : <Pencil />}
+              {editing ? 'Готово' : 'Редактировать'}
+            </Button>
+          )}
+        </div>
       </div>
       <table className='w-full border-collapse text-sm'>
         <thead className='bg-neutral-100 dark:bg-neutral-800'>
@@ -135,6 +161,10 @@ export function SuppliesTable({
                   key={`${supplyId}|${row.key}`}
                   className={`border-neutral-200 dark:border-neutral-800 ${
                     index === 0 ? 'border-t' : ''
+                  } ${
+                    selectedSupplyId === supplyId
+                      ? 'bg-blue-50 dark:bg-blue-950/30'
+                      : ''
                   }`}
                 >
                   <td className='px-2 py-1 text-center'>
@@ -151,7 +181,17 @@ export function SuppliesTable({
                     <>
                       <td
                         rowSpan={rows.length}
-                        className='border-l border-neutral-200 px-2 py-1 align-middle dark:border-neutral-800'
+                        className={`border-l border-neutral-200 px-2 py-1 align-middle dark:border-neutral-800 ${
+                          editing && canEdit ? 'cursor-pointer select-none' : ''
+                        }`}
+                        onClick={
+                          editing && canEdit
+                            ? () =>
+                                setSelectedSupplyId((current) =>
+                                  current === supplyId ? null : supplyId,
+                                )
+                            : undefined
+                        }
                       >
                         {supplier}
                       </td>

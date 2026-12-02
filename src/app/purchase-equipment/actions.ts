@@ -5,6 +5,7 @@ import { refresh } from 'next/cache';
 import { SupplyStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
 import { requireProjectEditor } from '@/lib/projects';
+import { cancellableSupplyStatuses } from '@/lib/supply-cancel';
 import type { ActionResult } from '@/lib/types';
 
 /// Строка итоговой спецификации, выбранная для закупки: вид и марка как в
@@ -158,6 +159,42 @@ export async function removeFromPurchase(
 }
 
 const MAX_SUPPLIER_NAME = 200;
+
+/// Отменить закупку по поставке: позиции возвращаются в сводку (без поставщика
+/// и статуса), сама поставка удаляется. Отменить можно только до оплаты счёта.
+/// Позиции удалять нельзя — связь с поставкой каскадная, поэтому сначала
+/// отвязываем их.
+export async function cancelSupply(supplyId: string): Promise<ActionResult> {
+  const supply = await prisma.supply.findUnique({
+    where: { id: supplyId },
+    select: { status: true, purchaseItems: { select: { projectId: true } } },
+  });
+
+  if (!supply) return { ok: false, error: 'Поставка не найдена' };
+  if (!cancellableSupplyStatuses.includes(supply.status)) {
+    return { ok: false, error: 'На этом этапе закупку отменить нельзя' };
+  }
+
+  for (const projectId of new Set(
+    supply.purchaseItems.map((item) => item.projectId),
+  )) {
+    const allowed = await requireProjectEditor(projectId);
+
+    if (!allowed.ok) return allowed;
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.purchaseEquipmentItem.updateMany({
+      where: { supplyId },
+      data: { supplyId: null },
+    });
+    await tx.supply.delete({ where: { id: supplyId } });
+  });
+
+  refresh();
+
+  return { ok: true };
+}
 
 /// Сменить статус поставки. Поставка общая для позиций из разных проектов,
 /// поэтому доступ проверяется к каждому из них: менять статус вправе только тот,
