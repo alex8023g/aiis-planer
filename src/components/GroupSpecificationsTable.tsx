@@ -1,11 +1,15 @@
+import Link from 'next/link';
+
 import type { GroupSpecification } from '@/lib/specification';
 
 /// Спецификации всех групп ТИ одной таблицей: каждая группа открывается
 /// строкой-заголовком с номерами её ТИ, под ней — позиции, нумерация которых у
 /// каждой группы своя. Только чтение: позиции правят на странице группы.
 export function GroupSpecificationsTable({
+  projectId,
   groups,
 }: {
+  projectId: string;
   groups: GroupSpecification[];
 }) {
   return (
@@ -30,7 +34,12 @@ export function GroupSpecificationsTable({
           <tbody key={groupId}>
             <tr className='border-t border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-950'>
               <th colSpan={6} className='px-2 py-1 text-left font-semibold'>
-                ТИ № {tiNumbers.join(', ')}
+                <Link
+                  href={`/projects/${projectId}/ti-groups/${groupId}`}
+                  className='text-blue-600 hover:underline dark:text-blue-400'
+                >
+                  ТИ № {tiNumbers.join(', ')}
+                </Link>
               </th>
             </tr>
             {rows.length === 0 ? (

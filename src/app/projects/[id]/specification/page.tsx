@@ -68,7 +68,7 @@ export default async function SpecificationPage({
             kits={kits}
             canEdit={canEditProject(project, user)}
           />
-          {groups.length > 0 && <GroupSpecificationsTable groups={groups} />}
+          {groups.length > 0 && <GroupSpecificationsTable projectId={id} groups={groups} />}
         </SpecificationView>
       </main>
     </div>
