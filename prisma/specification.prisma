@@ -165,6 +165,17 @@ model PurchaseEquipmentItem {
   @@index([modelId])
 }
 
+/// Закупка: может относиться к нескольким проектам, у проекта может быть
+/// несколько закупок (многие ко многим).
+model Procurement {
+  id        String    @id @default(cuid())
+  name      String
+  note      String?
+  projects  Project[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
 enum SupplyStatus {
   NOT_STARTED
   INVOICE_REQUESTED
