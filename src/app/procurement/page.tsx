@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { Header } from '@/components/Header';
 import { prisma } from '@/lib/prisma';
 import { getProjects } from '@/lib/projects';
@@ -41,7 +43,12 @@ export default async function ProcurementPage() {
         <ul className='flex flex-col gap-1 text-sm'>
           {procurements.map((procurement) => (
             <li key={procurement.id}>
-              <span className='font-medium'>{procurement.name}</span>
+              <Link
+                href={`/procurement/${procurement.id}`}
+                className='font-medium hover:underline'
+              >
+                {procurement.name}
+              </Link>
               <span className='text-neutral-500 dark:text-neutral-400'>
                 {' — '}
                 {procurement.projects.map((project) => project.name).join(', ')}

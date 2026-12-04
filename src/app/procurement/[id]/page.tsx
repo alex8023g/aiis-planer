@@ -1,0 +1,94 @@
+import { notFound } from 'next/navigation';
+
+import { Header } from '@/components/Header';
+import { SpecificationTotalsTable } from '@/components/SpecificationTotalsTable';
+import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/session';
+import {
+  getSpecificationTotals,
+  type SpecificationTotal,
+} from '@/lib/specification';
+import { UserRole } from '@/lib/types';
+
+export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/// Сводка по всем проектам закупки: итоги складываются по виду, марке и
+/// единице измерения.
+function sumTotals(totals: SpecificationTotal[]): SpecificationTotal[] {
+  const sums = new Map<string, SpecificationTotal>();
+
+  for (const total of totals) {
+    const key = `${total.kind}\u0000${total.model ?? ''}\u0000${total.unit}`;
+    const sum = sums.get(key);
+
+    if (!sum) {
+      sums.set(key, { ...total });
+      continue;
+    }
+
+    sum.quantity += total.quantity;
+    sum.missing += total.missing;
+    sum.inPurchase = sum.inPurchase || total.inPurchase;
+  }
+
+  return [...sums.values()].sort(
+    (a, b) =>
+      (a.category ?? '').localeCompare(b.category ?? '', 'ru') ||
+      a.kind.localeCompare(b.kind, 'ru') ||
+      (a.model ?? '').localeCompare(b.model ?? '', 'ru'),
+  );
+}
+
+export default async function ProcurementDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const user = await requireUser();
+
+  /// Не uuid в базу не отдаём: Postgres ответил бы ошибкой, а не «не найдено».
+  if (user.role === UserRole.Pending || !UUID.test(id)) notFound();
+
+  const procurement = await prisma.procurement.findUnique({
+    where: { id },
+    select: {
+      name: true,
+      note: true,
+      projects: { select: { id: true, name: true }, orderBy: { name: 'asc' } },
+    },
+  });
+
+  if (!procurement) notFound();
+
+  const projectTotals = await Promise.all(
+    procurement.projects.map(async (project) => ({
+      ...project,
+      totals: await getSpecificationTotals(project.id),
+    })),
+  );
+  const summary = sumTotals(projectTotals.flatMap((project) => project.totals));
+
+  return (
+    <div className='min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100'>
+      <Header user={user} current='procurement' title={procurement.name} />
+      <main className='flex w-fit max-w-full flex-col gap-2 p-2 *:w-full sm:p-4'>
+        {procurement.note && (
+          <p className='text-sm text-neutral-500'>{procurement.note}</p>
+        )}
+        {projectTotals.length > 1 && (
+          <SpecificationTotalsTable title='Сводная таблица' totals={summary} />
+        )}
+        {projectTotals.map((project) => (
+          <SpecificationTotalsTable
+            key={project.id}
+            title={project.name}
+            totals={project.totals}
+          />
+        ))}
+      </main>
+    </div>
+  );
+}
