@@ -13,7 +13,7 @@ enum ContractSource {
 /// Строка реестра договоров. Источники разные, но набор полей общий;
 /// то, что не разложилось по колонкам, лежит в raw.
 model Contract {
-  id            String          @id @default(cuid())
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   source        ContractSource
   /// Год листа в реестре, а не год подписания: они иногда расходятся.
   registryYear  Int
@@ -56,8 +56,8 @@ model Contract {
 /// Этап договора. Есть только у РН-Энерго: там этапы вынесены на отдельные
 /// листы книги и связаны с реестром гиперссылками.
 model ContractStage {
-  id         String    @id @default(cuid())
-  contractId String
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId String    @db.Uuid
   contract   Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
   no         Int
   name       String
@@ -80,8 +80,8 @@ model ContractStage {
 /// сейчас нет; когда появится — чистить бакет придётся там же, иначе в нём
 /// накопятся файлы, на которые никто не ссылается.
 model ContractFile {
-  id          String   @id @default(cuid())
-  contractId  String
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contractId  String   @db.Uuid
   contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
   /// Ключ объекта в бакете — он же путь к файлу, поэтому уникален.
   objectKey   String   @unique

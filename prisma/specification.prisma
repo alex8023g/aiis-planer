@@ -4,7 +4,7 @@
 /// Категория оборудования: «Приборы учета», «Связь», «Кабели». Группирует виды
 /// в справочнике; общая на все проекты, как и сами виды.
 model EquipmentCategory {
-  id        String          @id @default(cuid())
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Уникально как записано; набранное чуть иначе узнаёт код (см. equipmentKey
   /// в src/lib/equipment.ts), как и у вида.
   name      String          @unique
@@ -18,7 +18,7 @@ model EquipmentCategory {
 /// текстом, — иначе итог по проекту развалился бы на «Автомат 2х полюсный» и
 /// «Автомат 2х полюсный » с пробелом.
 model EquipmentKind {
-  id            String                  @id @default(cuid())
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Уникально как записано. Набранное чуть иначе — с другим регистром или
   /// кириллической буквой вместо латинской — узнаёт код (см. equipmentKey в
   /// src/lib/equipment.ts), а не база.
@@ -27,7 +27,7 @@ model EquipmentKind {
   unit          String
   /// Необязательна: виды, что были до категорий, остаются без неё. Restrict —
   /// категорию с видами не удалить, виды пришлось бы бросить без категории.
-  categoryId    String?
+  categoryId    String?                 @db.Uuid
   category      EquipmentCategory?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   models        EquipmentModel[]
   items         SpecificationItem[]
@@ -42,10 +42,10 @@ model EquipmentKind {
 /// Марка внутри вида: iRZ ATM42.B у GPRS терминала, ПСЧ-4ТМ.05МД.21 у прибора
 /// учета. Одна и та же марка у разных видов — разные строки.
 model EquipmentModel {
-  id            String                  @id @default(cuid())
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Restrict: вид, у которого есть марки, удалять нельзя — марки пришлось бы
   /// бросить без вида.
-  kindId        String
+  kindId        String                  @db.Uuid
   kind          EquipmentKind           @relation(fields: [kindId], references: [id], onDelete: Restrict)
   /// Уникально внутри вида, как и имя вида: «iRZ ATM42.В» с кириллической В
   /// узнаёт как ту же марку код, а не база.
@@ -67,7 +67,7 @@ model EquipmentModel {
 /// (то 1, то 3 DIN-рейки), и правка комплекта не должна тихо менять уже
 /// согласованные спецификации.
 model EquipmentKit {
-  id        String             @id @default(cuid())
+  id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String             @unique
   items     EquipmentKitItem[]
   createdAt DateTime           @default(now())
@@ -76,16 +76,16 @@ model EquipmentKit {
 
 /// Позиция комплекта: вид, марка и кол-во — как у позиции спецификации.
 model EquipmentKitItem {
-  id        String          @id @default(cuid())
-  kitId     String
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kitId     String          @db.Uuid
   kit       EquipmentKit    @relation(fields: [kitId], references: [id], onDelete: Cascade)
   /// Restrict — как у позиции спецификации: вид и марку, что стоят в
   /// комплектах, из справочника не удалить.
-  kindId    String
+  kindId    String          @db.Uuid
   kind      EquipmentKind   @relation(fields: [kindId], references: [id], onDelete: Restrict)
   /// Марка необязательна: бывает, что её выбирают по объекту — счётчик под
   /// замену. Ключ составной, как у позиции спецификации: марка того же вида.
-  modelId   String?
+  modelId   String?         @db.Uuid
   model     EquipmentModel? @relation(fields: [modelId, kindId], references: [id, kindId], onDelete: Restrict)
   quantity  Int?
   /// Порядок в комплекте — в том же порядке позиции встают в спецификацию.
@@ -102,22 +102,22 @@ model EquipmentKitItem {
 /// как и тех. решение, — оборудование общее для всех ТИ группы. Без группы —
 /// позиция проекта целиком (расходные материалы на все объекты).
 model SpecificationItem {
-  id        String          @id @default(cuid())
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Проект есть у каждой позиции, и у групповой тоже: по нему собирают итог
   /// проекта одним запросом. Что группа из того же проекта, следят на записи.
-  projectId String
+  projectId String          @db.Uuid
   project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  groupId   String?
+  groupId   String?         @db.Uuid
   group     TiGroup?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
   /// Restrict: вид и марку, что стоят в спецификациях, из справочника не
   /// удалить — позиции потеряли бы, что именно ставим.
-  kindId    String
+  kindId    String          @db.Uuid
   kind      EquipmentKind   @relation(fields: [kindId], references: [id], onDelete: Restrict)
   /// Марка необязательна: бывают позиции без неё — «Кабель для вторичных
   /// цепей», пока сечение не выбрали. Ключ составной, (modelId, kindId): так
   /// база сама не даст поставить марку чужого вида. Без марки (modelId null)
   /// Postgres составной ключ не проверяет, и вид остаётся любым.
-  modelId   String?
+  modelId   String?         @db.Uuid
   model     EquipmentModel? @relation(fields: [modelId, kindId], references: [id, kindId], onDelete: Restrict)
   /// null — «кол-во ещё не посчитали», а не ноль.
   quantity  Int?
@@ -139,15 +139,15 @@ model SpecificationItem {
 /// закупка уходит в работу, и правка спецификации не должна тихо менять уже
 /// заказанное.
 model PurchaseEquipmentItem {
-  id        String          @id @default(cuid())
-  projectId String
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String          @db.Uuid
   project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// Restrict: вид и марку, что стоят в закупках, из справочника не удалить.
-  kindId    String
+  kindId    String          @db.Uuid
   kind      EquipmentKind   @relation(fields: [kindId], references: [id], onDelete: Restrict)
   /// Марка необязательна, ключ составной — как у позиции спецификации: база
   /// не даст поставить марку чужого вида.
-  modelId   String?
+  modelId   String?         @db.Uuid
   model     EquipmentModel? @relation(fields: [modelId, kindId], references: [id, kindId], onDelete: Restrict)
   /// null — «кол-во ещё не посчитали», а не ноль.
   quantity  Int?
@@ -155,7 +155,7 @@ model PurchaseEquipmentItem {
   note      String?
   /// Порядок в закупке проекта.
   position  Int
-  supplyId  String?
+  supplyId  String?         @db.Uuid
   supply    Supply?         @relation(fields: [supplyId], references: [id], onDelete: Cascade)
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
@@ -168,7 +168,7 @@ model PurchaseEquipmentItem {
 /// Закупка: может относиться к нескольким проектам, у проекта может быть
 /// несколько закупок (многие ко многим).
 model Procurement {
-  id        String    @id @default(cuid())
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String
   note      String?
   projects  Project[]
@@ -190,7 +190,7 @@ enum SupplyStatus {
 }
 
 model Supplier {
-  id           String   @id @default(cuid())
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name         String
   officialName String?
   supplies     Supply[]
@@ -199,8 +199,8 @@ model Supplier {
 }
 
 model Supply {
-  id            String                  @id @default(cuid())
-  supplierId    String
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplierId    String                  @db.Uuid
   supplier      Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   purchaseItems PurchaseEquipmentItem[]
   status        SupplyStatus

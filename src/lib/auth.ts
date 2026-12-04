@@ -38,5 +38,7 @@ export const auth = betterAuth({
       clientSecret: googleClientSecret,
     },
   },
+  /// false — Better Auth не передаёт id, его создаёт Postgres (gen_random_uuid()).
+  advanced: { database: { generateId: false } },
   plugins: [nextCookies()],
 });

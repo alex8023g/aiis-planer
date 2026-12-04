@@ -55,7 +55,7 @@ enum SubtaskKey {
 }
 
 model Project {
-  id                String                  @id @default(cuid())
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name              String
   /// Дата начала проекта, без времени.
   dateStart         DateTime                @db.Date
@@ -85,8 +85,8 @@ model Project {
 /// Доступ к проекту. Хранится почта, а не связь с User, чтобы доступ можно было
 /// выдать до первого входа человека в приложение.
 model ProjectMember {
-  id        String   @id @default(cuid())
-  projectId String
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @db.Uuid
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// Всегда в нижнем регистре: сравнение идёт по точному совпадению.
   email     String
@@ -98,8 +98,8 @@ model ProjectMember {
 
 /// Этап проекта. Отсутствие строки = этап не входит в проект (null в Stages).
 model Stage {
-  id        String    @id @default(cuid())
-  projectId String
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String    @db.Uuid
   project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   kind      StageKind
   /// Длительность в днях.
@@ -107,7 +107,7 @@ model Stage {
   subtasks  Subtask[]
 
   /// startAfter: этап начинается после завершения подзадачи другого этапа.
-  startAfterStageId String?
+  startAfterStageId String?     @db.Uuid
   startAfterStage   Stage?      @relation("StageDependency", fields: [startAfterStageId], references: [id], onDelete: SetNull)
   startAfterSubtask SubtaskKey?
   dependents        Stage[]     @relation("StageDependency")
@@ -118,8 +118,8 @@ model Stage {
 
 /// Подзадача этапа. status = null — подзадача неприменима к проекту.
 model Subtask {
-  id       String      @id @default(cuid())
-  stageId  String
+  id       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stageId  String      @db.Uuid
   stage    Stage       @relation(fields: [stageId], references: [id], onDelete: Cascade)
   key      SubtaskKey
   status   TaskStatus?

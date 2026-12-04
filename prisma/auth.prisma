@@ -15,7 +15,7 @@ enum UserRole {
 
 /// Модели User/Session/Account/Verification ниже описывает Better Auth.
 model User {
-  id            String    @id
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name          String
   email         String
   emailVerified Boolean   @default(false)
@@ -33,14 +33,14 @@ model User {
 }
 
 model Session {
-  id        String   @id
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   expiresAt DateTime
   token     String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   ipAddress String?
   userAgent String?
-  userId    String
+  userId    String   @db.Uuid
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([token])
@@ -49,12 +49,12 @@ model Session {
 }
 
 model Account {
-  id                    String    @id
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Необязательные метаданные; Better Auth не задаёт это поле при создании аккаунта.
   issuer                String?
   accountId             String
   providerId            String
-  userId                String
+  userId                String    @db.Uuid
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   accessToken           String?
   refreshToken          String?
@@ -72,7 +72,7 @@ model Account {
 }
 
 model Verification {
-  id         String   @id
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   identifier String
   value      String
   expiresAt  DateTime

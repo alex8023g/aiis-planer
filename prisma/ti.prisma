@@ -71,8 +71,8 @@ enum TransformerState {
 /// Точка измерения (ТИ) из опроса. Что на ней стоит — в дочерних таблицах:
 /// у каждой ТИ свой набор оборудования, общего между ТИ нет.
 model Ti {
-  id              String        @id @default(cuid())
-  projectId       String
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId       String        @db.Uuid
   project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// № ТИ на ОС. Строка: в опросе встречаются номера вида «3а».
   number          String
@@ -95,7 +95,7 @@ model Ti {
   /// SetNull, а не Cascade: удалённая группа не должна уносить сами ТИ.
   /// Группа должна быть из того же проекта, что и ТИ: связью это не выразить
   /// (составной ключ с SetNull обнулил бы и projectId), следят на записи.
-  groupId         String?
+  groupId         String?       @db.Uuid
   group           TiGroup?      @relation(fields: [groupId], references: [id], onDelete: SetNull)
   /// Порядок в таблице опроса: задаёт составитель.
   position        Int
@@ -129,8 +129,8 @@ model Ti {
 /// Группа, из которой ушли все ТИ, остаётся до удаления проекта — убирать её
 /// раньше или нет, решает код, который переносит ТИ.
 model TiGroup {
-  id                String              @id @default(cuid())
-  projectId         String
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId         String              @db.Uuid
   project           Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tis               Ti[]
   uspd              Uspd?
@@ -148,8 +148,8 @@ model TiGroup {
 /// Прибор учёта ТИ. Поля необязательны: у нового счётчика тип и номер
 /// появляются позже, а соответствие требованиям у текущего выясняют не сразу.
 model Meter {
-  id               String         @id @default(cuid())
-  tiId             String
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tiId             String         @db.Uuid
   ti               Ti             @relation(fields: [tiId], references: [id], onDelete: Cascade)
   state            EquipmentState
   type             String?
@@ -172,8 +172,8 @@ model Meter {
 /// не быть — при двух ТТ (фазы A и C): тогда в марке фазы B «---»
 /// (TRANSFORMER_ABSENT).
 model Tt {
-  id            String    @id @default(cuid())
-  tiId          String    @unique
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tiId          String    @unique @db.Uuid
   ti            Ti        @relation(fields: [tiId], references: [id], onDelete: Cascade)
   typeA         String?
   typeB         String?
@@ -194,8 +194,8 @@ model Tt {
 /// (в миграции ti_tn_state — Prisma CHECK не описывает), так что «ТН нет»
 /// и марка ТН вместе в базу не попадут.
 model Tn {
-  id            String           @id @default(cuid())
-  tiId          String           @unique
+  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tiId          String           @unique @db.Uuid
   ti            Ti               @relation(fields: [tiId], references: [id], onDelete: Cascade)
   state         TransformerState @default(unknown)
   typeA         String?
@@ -212,8 +212,8 @@ model Tn {
 
 /// Текст опроса группы ТИ.
 model SidePolling {
-  id          String  @id @default(cuid())
-  groupId     String  @unique
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId     String  @unique @db.Uuid
   group       TiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   description String?
 }
@@ -224,8 +224,8 @@ model SidePolling {
 /// Тип и номер необязательны: на опросе записывают не всегда.
 /// ТИ, которые опрашиваются через этот УСПД, — ТИ его группы.
 model Uspd {
-  id      String  @id @default(cuid())
-  groupId String  @unique
+  id      String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId String  @unique @db.Uuid
   group   TiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   type    String?
   number  String?
@@ -236,8 +236,8 @@ model Uspd {
 /// повторяется на многих ТИ, и поправить его текст надо один раз, а не в каждой
 /// ТИ по отдельности. ТИ, которые делаются по решению, — ТИ его группы.
 model TechnicalSolution {
-  id          String  @id @default(cuid())
-  groupId     String  @unique
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId     String  @unique @db.Uuid
   group       TiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   description String
 }
@@ -252,13 +252,13 @@ model TechnicalSolution {
 /// Группа должна быть из того же проекта, что и модем: связью это не
 /// выразить, следят на записи.
 model Modem {
-  id        String     @id @default(cuid())
-  projectId String
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String     @db.Uuid
   project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// null — модем ещё не привязан к группе ТИ. Удаление группы уносит и
   /// модем: опустевшие группы удаляют при объединении, и их пустые модемы
   /// не должны оседать в проекте.
-  groupId   String?    @unique
+  groupId   String?    @unique @db.Uuid
   group     TiGroup?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
   /// null — «ещё не выяснили»: модем заведён с группой, а какой он, пока
   /// неизвестно.
@@ -277,8 +277,8 @@ model Modem {
 /// SIM-карта модема. Висит на модеме, а не на ТИ: при замене модема новая
 /// карта приезжает вместе с ним, а старая остаётся при старом.
 model SimCard {
-  id       String  @id @default(cuid())
-  modemId  String
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  modemId  String  @db.Uuid
   modem    Modem   @relation(fields: [modemId], references: [id], onDelete: Cascade)
   /// Слот модема: 1 — основная карта, по её IP опрашивают; 2 — запасная.
   slot     Int     @default(1)
@@ -294,8 +294,8 @@ model SimCard {
 
 /// Примечание к группе ТИ.
 model TisNotes {
-  id          String  @id @default(cuid())
-  groupId     String  @unique
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId     String  @unique @db.Uuid
   group       TiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   description String?
 }
