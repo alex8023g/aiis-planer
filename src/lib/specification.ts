@@ -28,6 +28,8 @@ export type SpecificationTotal = {
   unit: string;
   /// Сколько позиций сложено без кол-ва: итог по ним неполный.
   missing: number;
+  /// Этот вид и марка уже есть в закупке проекта.
+  inPurchase: boolean;
 };
 
 const rowSelect = {
@@ -73,6 +75,40 @@ export async function getGroupSpecification(
   return items.map(toRow);
 }
 
+/// Спецификация группы ТИ вместе с номерами её ТИ — для показа на странице
+/// спецификации проекта.
+export type GroupSpecification = {
+  groupId: string;
+  tiNumbers: string[];
+  rows: SpecificationRow[];
+};
+
+/// Спецификации всех групп проекта, в порядке ТИ в опросе: группа стоит там,
+/// где её первая ТИ. Группы, из которых ушли все ТИ, не показываем.
+export async function getGroupSpecifications(
+  projectId: string,
+): Promise<GroupSpecification[]> {
+  const groups = await prisma.tiGroup.findMany({
+    where: { projectId, tis: { some: {} } },
+    select: {
+      id: true,
+      tis: {
+        orderBy: { position: 'asc' },
+        select: { number: true, position: true },
+      },
+      specification: { orderBy: { position: 'asc' }, select: rowSelect },
+    },
+  });
+
+  return groups
+    .sort((a, b) => a.tis[0].position - b.tis[0].position)
+    .map((group) => ({
+      groupId: group.id,
+      tiNumbers: group.tis.map((ti) => ti.number),
+      rows: group.specification.map(toRow),
+    }));
+}
+
 /// Позиции проекта целиком, не привязанные к группе: расходные материалы на
 /// все объекты сразу.
 export async function getProjectSpecification(
@@ -93,21 +129,30 @@ export async function getProjectSpecification(
 export async function getSpecificationTotals(
   projectId: string,
 ): Promise<SpecificationTotal[]> {
-  const items = await prisma.specificationItem.findMany({
-    where: { projectId },
-    select: {
-      quantity: true,
-      kind: {
-        select: {
-          id: true,
-          name: true,
-          unit: true,
-          category: { select: { name: true } },
+  const [items, purchase] = await Promise.all([
+    prisma.specificationItem.findMany({
+      where: { projectId },
+      select: {
+        quantity: true,
+        kind: {
+          select: {
+            id: true,
+            name: true,
+            unit: true,
+            category: { select: { name: true } },
+          },
         },
+        model: { select: { id: true, name: true } },
       },
-      model: { select: { id: true, name: true } },
-    },
-  });
+    }),
+    prisma.purchaseEquipmentItem.findMany({
+      where: { projectId },
+      select: { kindId: true, modelId: true },
+    }),
+  ]);
+  const purchased = new Set(
+    purchase.map(({ kindId, modelId }) => `${kindId}:${modelId ?? ''}`),
+  );
   const totals = new Map<string, SpecificationTotal>();
 
   for (const item of items) {
@@ -119,6 +164,7 @@ export async function getSpecificationTotals(
       quantity: 0,
       unit: item.kind.unit,
       missing: 0,
+      inPurchase: purchased.has(key),
     };
 
     if (item.quantity === null) total.missing++;

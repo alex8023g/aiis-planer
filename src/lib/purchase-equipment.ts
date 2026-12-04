@@ -1,0 +1,212 @@
+import { SupplyStatus } from '@/generated/prisma/enums';
+import { prisma } from '@/lib/prisma';
+import type { SessionUser } from '@/lib/session';
+import { UserRole } from '@/lib/types';
+
+/// Подписи статусов поставки; порядок ключей — порядок этапов поставки.
+export const supplyStatusLabels: Record<SupplyStatus, string> = {
+  NOT_STARTED: 'Не начато',
+  INVOICE_REQUESTED: 'Счёт запрошен',
+  INVOICE_RECEIVED: 'Счёт получен',
+  INVOICE_PAYING: 'Счёт оплачивается',
+  INVOICE_PAID: 'Счёт оплачен',
+  INVOICE_CANCELLED: 'Счёт аннулирован',
+  EQUIPMENT_EN_ROUTE_TO_EPR: 'Оборудование в пути на ЭПР',
+  EQUIPMENT_RECEIVED_AT_EPR: 'Оборудование получено на ЭПР',
+  EQUIPMENT_EN_ROUTE_TO_OBJECT: 'Оборудование в пути на объект',
+  EQUIPMENT_RECEIVED_AT_OBJECT: 'Оборудование получено на объекте',
+};
+
+const supplyStatusOrder = Object.keys(supplyStatusLabels) as SupplyStatus[];
+
+export type PurchaseRow = {
+  id: string;
+  kind: string;
+  model: string | null;
+  category: string | null;
+  quantity: number | null;
+  unit: string;
+  note: string | null;
+  supplier: string | null;
+  supplyStatus: SupplyStatus | null;
+  supplyId: string | null;
+};
+
+export type ProjectPurchase = {
+  projectId: string;
+  projectName: string;
+  rows: PurchaseRow[];
+};
+
+export type PurchaseSummaryRow = Pick<
+  PurchaseRow,
+  'kind' | 'model' | 'category' | 'quantity' | 'unit'
+> & {
+  /// Позиции закупки, слитые в эту строку: по ним выбранной строке назначают
+  /// поставщика.
+  itemIds: string[];
+};
+
+/// Одна поставка: поставщик, статус и её позиции, сложенные так же, как в
+/// сводке.
+export type SupplyGroup = {
+  supplyId: string;
+  supplier: string;
+  status: SupplyStatus;
+  rows: PurchaseSummaryRow[];
+};
+
+const collator = new Intl.Collator('ru');
+
+/// Складывает позиции: одинаковые вид, марка и единица измерения суммируются.
+/// Порядок — по категории (строки без категории в конце), затем по
+/// наименованию, затем по марке; количество null, если оно не задано ни в
+/// одной из объединённых позиций.
+function mergeRows(rows: PurchaseRow[]): PurchaseSummaryRow[] {
+  const merged = new Map<string, PurchaseSummaryRow>();
+
+  for (const row of rows) {
+    const key = JSON.stringify([row.kind, row.model, row.unit]);
+    const existing = merged.get(key);
+
+    if (!existing) {
+      merged.set(key, {
+        kind: row.kind,
+        model: row.model,
+        category: row.category,
+        quantity: row.quantity,
+        unit: row.unit,
+        itemIds: [row.id],
+      });
+      continue;
+    }
+
+    existing.itemIds.push(row.id);
+
+    if (row.quantity !== null) {
+      existing.quantity = (existing.quantity ?? 0) + row.quantity;
+    }
+  }
+
+  return [...merged.values()].sort((a, b) => {
+    if (a.category !== b.category) {
+      if (a.category === null) return 1;
+      if (b.category === null) return -1;
+      return collator.compare(a.category, b.category);
+    }
+
+    return (
+      collator.compare(a.kind, b.kind) ||
+      collator.compare(a.model ?? '', b.model ?? '')
+    );
+  });
+}
+
+/// Сводка по всем проектам — только позиции без поставки: те, что уже в
+/// поставке, показывает summarizeSupplies.
+export function summarizePurchases(
+  purchases: ProjectPurchase[],
+): PurchaseSummaryRow[] {
+  return mergeRows(
+    purchases.flatMap(({ rows }) => rows.filter((row) => !row.supplyId)),
+  );
+}
+
+/// Позиции с поставкой, по поставкам: сначала по имени поставщика, затем по
+/// этапу поставки (как в supplyStatusLabels), затем по id для стабильности.
+export function summarizeSupplies(purchases: ProjectPurchase[]): SupplyGroup[] {
+  const bySupply = new Map<string, PurchaseRow[]>();
+
+  for (const { rows } of purchases) {
+    for (const row of rows) {
+      if (!row.supplyId) continue;
+
+      bySupply.set(row.supplyId, [...(bySupply.get(row.supplyId) ?? []), row]);
+    }
+  }
+
+  return [...bySupply.entries()]
+    .flatMap(([supplyId, rows]) => {
+      const { supplier, supplyStatus } = rows[0];
+
+      return supplier && supplyStatus
+        ? [{ supplyId, supplier, status: supplyStatus, rows: mergeRows(rows) }]
+        : [];
+    })
+    .sort(
+      (a, b) =>
+        collator.compare(a.supplier, b.supplier) ||
+        supplyStatusOrder.indexOf(a.status) -
+          supplyStatusOrder.indexOf(b.status) ||
+        collator.compare(a.supplyId, b.supplyId),
+    );
+}
+
+/// Имена поставщиков для подсказки в окне «Добавить поставщика».
+export async function getSupplierNames(): Promise<string[]> {
+  const suppliers = await prisma.supplier.findMany({
+    select: { name: true },
+    orderBy: { name: 'asc' },
+  });
+
+  return suppliers.map(({ name }) => name);
+}
+
+/// Закупка по проектам: только проекты, где она уже есть, в порядке создания
+/// проектов, строки — в порядке закупки. Видимость та же, что у списка
+/// проектов: pending не видит ничего.
+export async function getPurchases(
+  user: SessionUser,
+): Promise<ProjectPurchase[]> {
+  if (user.role === UserRole.Pending) return [];
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    orderBy: [{ project: { createdAt: 'asc' } }, { position: 'asc' }],
+    select: {
+      id: true,
+      quantity: true,
+      note: true,
+      project: { select: { id: true, name: true } },
+      kind: {
+        select: {
+          name: true,
+          unit: true,
+          category: { select: { name: true } },
+        },
+      },
+      model: { select: { name: true } },
+      supply: {
+        select: {
+          id: true,
+          status: true,
+          supplier: { select: { name: true } },
+        },
+      },
+    },
+  });
+  const purchases = new Map<string, ProjectPurchase>();
+
+  for (const item of items) {
+    const purchase = purchases.get(item.project.id) ?? {
+      projectId: item.project.id,
+      projectName: item.project.name,
+      rows: [],
+    };
+
+    purchase.rows.push({
+      id: item.id,
+      kind: item.kind.name,
+      model: item.model?.name ?? null,
+      category: item.kind.category?.name ?? null,
+      quantity: item.quantity,
+      unit: item.kind.unit,
+      note: item.note,
+      supplier: item.supply?.supplier.name ?? null,
+      supplyStatus: item.supply?.status ?? null,
+      supplyId: item.supply?.id ?? null,
+    });
+    purchases.set(item.project.id, purchase);
+  }
+
+  return [...purchases.values()];
+}

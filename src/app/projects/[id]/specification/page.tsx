@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 
 import { AiisProjectSwitcher } from '@/components/AiisProjectSwitcher';
+import { GroupSpecificationsTable } from '@/components/GroupSpecificationsTable';
 import { Header } from '@/components/Header';
 import { SpecificationTable } from '@/components/SpecificationTable';
 import { SpecificationView } from '@/components/SpecificationView';
@@ -9,15 +10,18 @@ import { requireUser } from '@/lib/session';
 import {
   getEquipmentCatalog,
   getEquipmentKits,
+  getGroupSpecifications,
   getProjectSpecification,
   getSpecificationTotals,
 } from '@/lib/specification';
 
 export const dynamic = 'force-dynamic';
 
-/// Спецификация проекта: общие позиции (без группы ТИ) и итог — все позиции
-/// проекта, сложенные по виду и марке. Позиции групп правят на страницах
-/// групп, здесь они только складываются.
+/// Спецификация проекта: итог — все позиции проекта, сложенные по виду и
+/// марке, — затем общие позиции (без группы ТИ) и одна таблица со
+/// спецификациями всех групп.
+/// Позиции групп правят на страницах групп, здесь они только показываются и
+/// складываются.
 export default async function SpecificationPage({
   params,
 }: {
@@ -29,9 +33,10 @@ export default async function SpecificationPage({
 
   if (!project) notFound();
 
-  const [projects, items, totals, catalog, kits] = await Promise.all([
+  const [projects, items, groups, totals, catalog, kits] = await Promise.all([
     getProjects(user),
     getProjectSpecification(id),
+    getGroupSpecifications(id),
     getSpecificationTotals(id),
     getEquipmentCatalog(),
     getEquipmentKits(),
@@ -53,7 +58,7 @@ export default async function SpecificationPage({
       />
       {/* Обе таблицы тянутся до ширины более широкой из них. */}
       <main className='flex w-fit max-w-full flex-col gap-2 p-2 *:w-full sm:p-4'>
-        <SpecificationView totals={totals}>
+        <SpecificationView projectId={id} totals={totals}>
           <SpecificationTable
             projectId={id}
             groupId={null}
@@ -63,6 +68,7 @@ export default async function SpecificationPage({
             kits={kits}
             canEdit={canEditProject(project, user)}
           />
+          {groups.length > 0 && <GroupSpecificationsTable projectId={id} groups={groups} />}
         </SpecificationView>
       </main>
     </div>
