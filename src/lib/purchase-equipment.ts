@@ -199,3 +199,37 @@ export async function getPurchaseLines(
 
   return [...lines.values()];
 }
+
+/// Кол-во в закупке по видам и маркам: позиции закупки, сложенные по виду и
+/// марке. null — кол-во не указано ни в одной позиции.
+export async function getProcurementPurchaseQuantities(
+  procurementId: string,
+): Promise<{ kind: string; model: string | null; quantity: number | null }[]> {
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { procurementId },
+    select: {
+      quantity: true,
+      kind: { select: { name: true } },
+      model: { select: { name: true } },
+    },
+  });
+  const sums = new Map<
+    string,
+    { kind: string; model: string | null; quantity: number | null }
+  >();
+
+  for (const item of items) {
+    const kind = item.kind.name;
+    const model = item.model?.name ?? null;
+    const key = pickKey(kind, model);
+    const sum = sums.get(key) ?? { kind, model, quantity: null };
+
+    if (item.quantity !== null) {
+      sum.quantity = (sum.quantity ?? 0) + item.quantity;
+    }
+
+    sums.set(key, sum);
+  }
+
+  return [...sums.values()];
+}

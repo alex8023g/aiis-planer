@@ -3,9 +3,13 @@ import { notFound } from 'next/navigation';
 
 import { Header } from '@/components/Header';
 import type { SupplyStatus } from '@/generated/prisma/enums';
-import { SpecificationTotalsTable } from '@/components/SpecificationTotalsTable';
+import {
+  SpecificationTotalsTable,
+  totalKey,
+} from '@/components/SpecificationTotalsTable';
 import { prisma } from '@/lib/prisma';
 import {
+  getProcurementPurchaseQuantities,
   getProcurementSupplies,
   supplyStatusLabels,
 } from '@/lib/purchase-equipment';
@@ -83,11 +87,32 @@ export default async function ProcurementDetailPage({
     orderBy: { name: 'asc' },
   });
   const supplies = await getProcurementSupplies(id);
+  const purchaseQuantities = Object.fromEntries(
+    (await getProcurementPurchaseQuantities(id)).map((item) => [
+      totalKey(item),
+      item.quantity,
+    ]),
+  );
   const summary = sumTotals(projectTotals.flatMap((project) => project.totals));
 
   return (
     <div className='min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100'>
-      <Header user={user} current='procurement' title={procurement.name} />
+      <Header
+        user={user}
+        current='procurement'
+        title={
+          <>
+            <Link
+              href='/procurement'
+              className='text-neutral-500 hover:underline dark:text-neutral-400'
+            >
+              Закупки
+            </Link>
+            <span className='mx-2 text-neutral-400'>/</span>
+            {procurement.name}
+          </>
+        }
+      />
       <main className='flex w-fit max-w-full flex-col gap-2 p-2 *:w-full sm:p-4'>
         {procurement.note && (
           <p className='text-sm text-neutral-500'>{procurement.note}</p>
@@ -135,6 +160,7 @@ export default async function ProcurementDetailPage({
             procurementId={id}
             totals={summary}
             suppliers={suppliers}
+            purchaseQuantities={purchaseQuantities}
           />
         )}
         {projectTotals.map((project) => (

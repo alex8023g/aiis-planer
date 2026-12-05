@@ -4,7 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { SpecificationTotal } from '@/lib/specification';
 import { Check } from 'lucide-react';
 
-export function totalKey(total: SpecificationTotal) {
+export function totalKey(total: Pick<SpecificationTotal, 'kind' | 'model'>) {
   return `total:${total.kind}:${total.model ?? ''}`;
 }
 
@@ -16,6 +16,8 @@ export type RowSelection = {
   hideCheckboxes?: boolean;
   selected: Set<string>;
   setSelected: (keys: string[], checked: boolean) => void;
+  /// Строки, которые выбрать нельзя: клик и Shift их пропускают.
+  disabled?: Set<string>;
   /// Строка, с которой Shift+клик отмечает диапазон: последняя, выбранная без
   /// Shift. Без пары `anchor` / `setAnchor` Shift ничего не меняет.
   anchor?: string | null;
@@ -30,6 +32,7 @@ export function SpecificationTotalsTable({
   title = 'Итоговая спецификация',
   actions,
   showInPurchase = true,
+  purchaseQuantities,
 }: {
   totals: SpecificationTotal[];
   /// Выбор строк кликом: им управляет вызывающий код.
@@ -39,12 +42,17 @@ export function SpecificationTotalsTable({
   actions?: ReactNode;
   /// Столбец «В закупке»: есть ли строка в закупке проекта.
   showInPurchase?: boolean;
+  /// Кол-во в закупке по `totalKey`: если задано, столбец «В закупке» показывает
+  /// его вместо отметки. null — позиция в закупке без кол-ва.
+  purchaseQuantities?: Record<string, number | null>;
 }) {
   const selecting = rowSelection?.selecting ?? false;
   const checkboxes = selecting && !rowSelection?.hideCheckboxes;
   const selected = rowSelection?.selected ?? new Set<string>();
   const setSelected = rowSelection?.setSelected ?? (() => {});
   const totalKeys = totals.map(totalKey);
+  const disabled = rowSelection?.disabled ?? new Set<string>();
+  const selectableKeys = totalKeys.filter((key) => !disabled.has(key));
   const anchor = rowSelection?.anchor ?? null;
   const setAnchor = rowSelection?.setAnchor;
   const selectedTotals = totalKeys.filter((key) => selected.has(key)).length;
@@ -65,12 +73,13 @@ export function SpecificationTotalsTable({
                 <th className='w-px px-2 py-1'>
                   <Checkbox
                     aria-label='Выбрать все'
-                    checked={selectedTotals === totals.length}
+                    checked={selectedTotals === selectableKeys.length}
                     indeterminate={
-                      selectedTotals > 0 && selectedTotals < totals.length
+                      selectedTotals > 0 &&
+                      selectedTotals < selectableKeys.length
                     }
                     onCheckedChange={(checked) =>
-                      setSelected(totalKeys, checked)
+                      setSelected(selectableKeys, checked)
                     }
                   />
                 </th>
@@ -101,21 +110,26 @@ export function SpecificationTotalsTable({
               const key = totalKeys[index];
 
               const isSelected = selecting && selected.has(key);
+              const isDisabled = selecting && disabled.has(key);
 
               return (
                 <tr
                   key={key}
                   className={`border-t border-neutral-200 dark:border-neutral-800 ${
-                    selecting ? 'cursor-pointer select-none' : ''
+                    selecting
+                      ? isDisabled
+                        ? 'cursor-not-allowed text-neutral-400 select-none dark:text-neutral-500'
+                        : 'cursor-pointer select-none'
+                      : ''
                   } ${
                     isSelected
                       ? 'bg-blue-100 dark:bg-blue-900/40'
-                      : selecting
+                      : selecting && !isDisabled
                         ? 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
                         : ''
                   }`}
                   onClick={
-                    selecting
+                    selecting && !isDisabled
                       ? (event) => {
                           const from =
                             anchor === null ? -1 : totalKeys.indexOf(anchor);
@@ -141,7 +155,12 @@ export function SpecificationTotalsTable({
                               (a, b) => a - b,
                             );
 
-                            setSelected(totalKeys.slice(start, end + 1), true);
+                            setSelected(
+                              totalKeys
+                                .slice(start, end + 1)
+                                .filter((item) => !disabled.has(item)),
+                              true,
+                            );
                             return;
                           }
 
@@ -156,6 +175,7 @@ export function SpecificationTotalsTable({
                       <Checkbox
                         aria-label={`Выбрать строку ${index + 1}`}
                         checked={selected.has(key)}
+                        disabled={isDisabled}
                         /// Клик по строке уже переключает выбор, второй раз не надо.
                         onClick={(event) => event.stopPropagation()}
                         onCheckedChange={(checked) => {
@@ -185,14 +205,23 @@ export function SpecificationTotalsTable({
                   <td className='px-2 py-1'>{total.category ?? '—'}</td>
                   {showInPurchase && (
                     <td className='px-2 py-1 text-center'>
-                      {total.inPurchase ? (
-                        <Check
-                          className='mx-auto size-4 text-green-600'
-                          aria-label='В закупке'
-                        />
-                      ) : (
-                        '—'
-                      )}
+                      {(() => {
+                        const quantity = purchaseQuantities
+                          ? purchaseQuantities[totalKey(total)]
+                          : total.inPurchase
+                            ? null
+                            : undefined;
+
+                        if (quantity === undefined) return '—';
+                        if (quantity !== null) return quantity;
+
+                        return (
+                          <Check
+                            className='mx-auto size-4 text-green-600'
+                            aria-label='В закупке'
+                          />
+                        );
+                      })()}
                     </td>
                   )}
                 </tr>
