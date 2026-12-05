@@ -134,33 +134,34 @@ model SpecificationItem {
   @@index([modelId])
 }
 
-/// Позиция закупки оборудования проекта: что и в каком количестве покупаем.
-/// Строится из итоговой спецификации, но хранит свои вид, марку и кол-во, —
-/// закупка уходит в работу, и правка спецификации не должна тихо менять уже
-/// заказанное.
+/// Позиция закупки оборудования: что и в каком количестве покупаем. Висит на
+/// закупке, а не на проекте: кол-во — итог по спецификациям всех проектов
+/// закупки. Строится из итоговой спецификации, но хранит свои вид, марку и
+/// кол-во, — закупка уходит в работу, и правка спецификации не должна тихо
+/// менять уже заказанное.
 model PurchaseEquipmentItem {
-  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  projectId String          @db.Uuid
-  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  procurementId String          @db.Uuid
+  procurement   Procurement     @relation(fields: [procurementId], references: [id], onDelete: Cascade)
   /// Restrict: вид и марку, что стоят в закупках, из справочника не удалить.
-  kindId    String          @db.Uuid
-  kind      EquipmentKind   @relation(fields: [kindId], references: [id], onDelete: Restrict)
+  kindId        String          @db.Uuid
+  kind          EquipmentKind   @relation(fields: [kindId], references: [id], onDelete: Restrict)
   /// Марка необязательна, ключ составной — как у позиции спецификации: база
   /// не даст поставить марку чужого вида.
-  modelId   String?         @db.Uuid
-  model     EquipmentModel? @relation(fields: [modelId, kindId], references: [id, kindId], onDelete: Restrict)
+  modelId       String?         @db.Uuid
+  model         EquipmentModel? @relation(fields: [modelId, kindId], references: [id, kindId], onDelete: Restrict)
   /// null — «кол-во ещё не посчитали», а не ноль.
-  quantity  Int?
+  quantity      Int?
   /// Примечание к позиции закупки.
-  note      String?
-  /// Порядок в закупке проекта.
-  position  Int
-  supplyId  String?         @db.Uuid
-  supply    Supply?         @relation(fields: [supplyId], references: [id], onDelete: Cascade)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  note          String?
+  /// Порядок в закупке.
+  position      Int
+  supplyId      String?         @db.Uuid
+  supply        Supply?         @relation(fields: [supplyId], references: [id], onDelete: Cascade)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 
-  @@index([projectId])
+  @@index([procurementId])
   @@index([kindId])
   @@index([modelId])
 }
@@ -168,13 +169,15 @@ model PurchaseEquipmentItem {
 /// Закупка: может относиться к нескольким проектам, у проекта может быть
 /// несколько закупок (многие ко многим).
 model Procurement {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String
-  note      String?
-  projects  Project[]
-  supplies  Supply[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  note          String?
+  projects      Project[]
+  /// Позиции закупки: их кол-во — итог по всем проектам закупки.
+  purchaseItems PurchaseEquipmentItem[]
+  supplies      Supply[]
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
 }
 
 enum SupplyStatus {

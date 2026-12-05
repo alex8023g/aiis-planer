@@ -145,8 +145,9 @@ export async function getSpecificationTotals(
         model: { select: { id: true, name: true } },
       },
     }),
+    /// В закупке проекта — позиция любой закупки, в которую он входит.
     prisma.purchaseEquipmentItem.findMany({
-      where: { projectId },
+      where: { procurement: { projects: { some: { id: projectId } } } },
       select: { kindId: true, modelId: true },
     }),
   ]);

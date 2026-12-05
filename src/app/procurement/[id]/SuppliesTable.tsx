@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 
-import { updateSupplyStatus } from '@/app/purchase-equipment/actions';
+import { updateSupplyStatus } from '@/app/procurement/actions';
 import { Button } from '@/components/ui/button';
 import type { SupplyStatus } from '@/generated/prisma/enums';
 import { cancellableSupplyStatuses } from '@/lib/supply-cancel';

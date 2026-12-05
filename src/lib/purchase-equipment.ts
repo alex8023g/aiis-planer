@@ -1,7 +1,5 @@
 import { SupplyStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
-import type { SessionUser } from '@/lib/session';
-import { UserRole } from '@/lib/types';
 
 /// Подписи статусов поставки; порядок ключей — порядок этапов поставки.
 export const supplyStatusLabels: Record<SupplyStatus, string> = {
@@ -19,41 +17,22 @@ export const supplyStatusLabels: Record<SupplyStatus, string> = {
 
 const supplyStatusOrder = Object.keys(supplyStatusLabels) as SupplyStatus[];
 
-export type PurchaseRow = {
-  id: string;
+/// Позиция поставки: вид, марка и кол-во.
+type SupplyRow = {
   kind: string;
   model: string | null;
   category: string | null;
   quantity: number | null;
   unit: string;
-  note: string | null;
-  supplier: string | null;
-  supplyStatus: SupplyStatus | null;
-  supplyId: string | null;
 };
 
-export type ProjectPurchase = {
-  projectId: string;
-  projectName: string;
-  rows: PurchaseRow[];
-};
-
-export type PurchaseSummaryRow = Pick<
-  PurchaseRow,
-  'kind' | 'model' | 'category' | 'quantity' | 'unit'
-> & {
-  /// Позиции закупки, слитые в эту строку: по ним выбранной строке назначают
-  /// поставщика.
-  itemIds: string[];
-};
-
-/// Одна поставка: поставщик, статус и её позиции, сложенные так же, как в
-/// сводке.
+/// Одна поставка: поставщик, статус и её позиции, сложенные по виду, марке и
+/// единице измерения.
 export type SupplyGroup = {
   supplyId: string;
   supplier: string;
   status: SupplyStatus;
-  rows: PurchaseSummaryRow[];
+  rows: SupplyRow[];
 };
 
 const collator = new Intl.Collator('ru');
@@ -62,26 +41,17 @@ const collator = new Intl.Collator('ru');
 /// Порядок — по категории (строки без категории в конце), затем по
 /// наименованию, затем по марке; количество null, если оно не задано ни в
 /// одной из объединённых позиций.
-function mergeRows(rows: PurchaseRow[]): PurchaseSummaryRow[] {
-  const merged = new Map<string, PurchaseSummaryRow>();
+function mergeRows(rows: SupplyRow[]): SupplyRow[] {
+  const merged = new Map<string, SupplyRow>();
 
   for (const row of rows) {
     const key = JSON.stringify([row.kind, row.model, row.unit]);
     const existing = merged.get(key);
 
     if (!existing) {
-      merged.set(key, {
-        kind: row.kind,
-        model: row.model,
-        category: row.category,
-        quantity: row.quantity,
-        unit: row.unit,
-        itemIds: [row.id],
-      });
+      merged.set(key, { ...row });
       continue;
     }
-
-    existing.itemIds.push(row.id);
 
     if (row.quantity !== null) {
       existing.quantity = (existing.quantity ?? 0) + row.quantity;
@@ -102,37 +72,65 @@ function mergeRows(rows: PurchaseRow[]): PurchaseSummaryRow[] {
   });
 }
 
-/// Сводка по всем проектам — только позиции без поставки: те, что уже в
-/// поставке, показывает summarizeSupplies.
-export function summarizePurchases(
-  purchases: ProjectPurchase[],
-): PurchaseSummaryRow[] {
-  return mergeRows(
-    purchases.flatMap(({ rows }) => rows.filter((row) => !row.supplyId)),
-  );
-}
-
-/// Позиции с поставкой, по поставкам: сначала по имени поставщика, затем по
+/// Поставки, заказанные в рамках закупки: позиции по поставкам, сложенные по
+/// виду, марке и единице измерения. Порядок — по имени поставщика, затем по
 /// этапу поставки (как в supplyStatusLabels), затем по id для стабильности.
-export function summarizeSupplies(purchases: ProjectPurchase[]): SupplyGroup[] {
-  const bySupply = new Map<string, PurchaseRow[]>();
+export async function getProcurementSupplies(
+  procurementId: string,
+): Promise<SupplyGroup[]> {
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { procurementId, supplyId: { not: null } },
+    orderBy: { position: 'asc' },
+    select: {
+      quantity: true,
+      kind: {
+        select: {
+          name: true,
+          unit: true,
+          category: { select: { name: true } },
+        },
+      },
+      model: { select: { name: true } },
+      supply: {
+        select: {
+          id: true,
+          status: true,
+          supplier: { select: { name: true } },
+        },
+      },
+    },
+  });
+  const bySupply = new Map<
+    string,
+    { supplier: string; status: SupplyStatus; rows: SupplyRow[] }
+  >();
 
-  for (const { rows } of purchases) {
-    for (const row of rows) {
-      if (!row.supplyId) continue;
+  for (const item of items) {
+    if (!item.supply) continue;
 
-      bySupply.set(row.supplyId, [...(bySupply.get(row.supplyId) ?? []), row]);
-    }
+    const group = bySupply.get(item.supply.id) ?? {
+      supplier: item.supply.supplier.name,
+      status: item.supply.status,
+      rows: [],
+    };
+
+    group.rows.push({
+      kind: item.kind.name,
+      model: item.model?.name ?? null,
+      category: item.kind.category?.name ?? null,
+      quantity: item.quantity,
+      unit: item.kind.unit,
+    });
+    bySupply.set(item.supply.id, group);
   }
 
   return [...bySupply.entries()]
-    .flatMap(([supplyId, rows]) => {
-      const { supplier, supplyStatus } = rows[0];
-
-      return supplier && supplyStatus
-        ? [{ supplyId, supplier, status: supplyStatus, rows: mergeRows(rows) }]
-        : [];
-    })
+    .map(([supplyId, { supplier, status, rows }]) => ({
+      supplyId,
+      supplier,
+      status,
+      rows: mergeRows(rows),
+    }))
     .sort(
       (a, b) =>
         collator.compare(a.supplier, b.supplier) ||
@@ -142,127 +140,8 @@ export function summarizeSupplies(purchases: ProjectPurchase[]): SupplyGroup[] {
     );
 }
 
-/// Поставки, заказанные в рамках закупки: позиции по поставкам, сложенные так
-/// же, как в summarizeSupplies. Поставки без закупки сюда не попадают.
-export async function getProcurementSupplies(
-  procurementId: string,
-): Promise<SupplyGroup[]> {
-  const items = await prisma.purchaseEquipmentItem.findMany({
-    where: { supply: { procurementId } },
-    orderBy: [{ project: { createdAt: 'asc' } }, { position: 'asc' }],
-    select: {
-      id: true,
-      quantity: true,
-      note: true,
-      kind: {
-        select: {
-          name: true,
-          unit: true,
-          category: { select: { name: true } },
-        },
-      },
-      model: { select: { name: true } },
-      supply: {
-        select: {
-          id: true,
-          status: true,
-          supplier: { select: { name: true } },
-        },
-      },
-    },
-  });
-
-  return summarizeSupplies([
-    {
-      projectId: procurementId,
-      projectName: '',
-      rows: items.map((item) => ({
-        id: item.id,
-        kind: item.kind.name,
-        model: item.model?.name ?? null,
-        category: item.kind.category?.name ?? null,
-        quantity: item.quantity,
-        unit: item.kind.unit,
-        note: item.note,
-        supplier: item.supply?.supplier.name ?? null,
-        supplyStatus: item.supply?.status ?? null,
-        supplyId: item.supply?.id ?? null,
-      })),
-    },
-  ]);
-}
-
-/// Имена поставщиков для подсказки в окне «Добавить поставщика».
-export async function getSupplierNames(): Promise<string[]> {
-  const suppliers = await prisma.supplier.findMany({
-    select: { name: true },
-    orderBy: { name: 'asc' },
-  });
-
-  return suppliers.map(({ name }) => name);
-}
-
-/// Закупка по проектам: только проекты, где она уже есть, в порядке создания
-/// проектов, строки — в порядке закупки. Видимость та же, что у списка
-/// проектов: pending не видит ничего.
-export async function getPurchases(
-  user: SessionUser,
-): Promise<ProjectPurchase[]> {
-  if (user.role === UserRole.Pending) return [];
-
-  const items = await prisma.purchaseEquipmentItem.findMany({
-    orderBy: [{ project: { createdAt: 'asc' } }, { position: 'asc' }],
-    select: {
-      id: true,
-      quantity: true,
-      note: true,
-      project: { select: { id: true, name: true } },
-      kind: {
-        select: {
-          name: true,
-          unit: true,
-          category: { select: { name: true } },
-        },
-      },
-      model: { select: { name: true } },
-      supply: {
-        select: {
-          id: true,
-          status: true,
-          supplier: { select: { name: true } },
-        },
-      },
-    },
-  });
-  const purchases = new Map<string, ProjectPurchase>();
-
-  for (const item of items) {
-    const purchase = purchases.get(item.project.id) ?? {
-      projectId: item.project.id,
-      projectName: item.project.name,
-      rows: [],
-    };
-
-    purchase.rows.push({
-      id: item.id,
-      kind: item.kind.name,
-      model: item.model?.name ?? null,
-      category: item.kind.category?.name ?? null,
-      quantity: item.quantity,
-      unit: item.kind.unit,
-      note: item.note,
-      supplier: item.supply?.supplier.name ?? null,
-      supplyStatus: item.supply?.status ?? null,
-      supplyId: item.supply?.id ?? null,
-    });
-    purchases.set(item.project.id, purchase);
-  }
-
-  return [...purchases.values()];
-}
-
-/// Строка итога проекта, как её хранит закупка: вид, марка и кол-во по
-/// спецификации.
+/// Строка итога закупки, как её хранит закупка: вид, марка и кол-во — итог по
+/// спецификациям всех проектов закупки.
 export type PurchaseLine = {
   kindId: string;
   modelId: string | null;
@@ -274,16 +153,16 @@ function pickKey(kind: string, model: string | null) {
   return `${kind}\u0000${model ?? ''}`;
 }
 
-/// Выбранные строки итога проекта (по виду и марке), посчитанные заново по
-/// спецификации: кол-во с браузера не берём. Строки, которых в спецификации
-/// проекта уже нет, пропускаются.
+/// Выбранные строки итога (по виду и марке), посчитанные заново по
+/// спецификациям проектов: кол-во с браузера не берём. Строки, которых в
+/// спецификациях уже нет, пропускаются.
 export async function getPurchaseLines(
-  projectId: string,
+  projectIds: string[],
   picks: { kind: string; model: string | null }[],
 ): Promise<PurchaseLine[]> {
   const wanted = new Set(picks.map(({ kind, model }) => pickKey(kind, model)));
   const items = await prisma.specificationItem.findMany({
-    where: { projectId },
+    where: { projectId: { in: projectIds } },
     select: {
       quantity: true,
       kindId: true,

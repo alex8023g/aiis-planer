@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { SuppliesTable } from '@/app/purchase-equipment/SuppliesTable';
 import { Header } from '@/components/Header';
 import type { SupplyStatus } from '@/generated/prisma/enums';
 import { SpecificationTotalsTable } from '@/components/SpecificationTotalsTable';
@@ -17,6 +16,7 @@ import {
 } from '@/lib/specification';
 import { UserRole } from '@/lib/types';
 
+import { SuppliesTable } from './SuppliesTable';
 import { SummaryTable } from './SummaryTable';
 
 export const dynamic = 'force-dynamic';

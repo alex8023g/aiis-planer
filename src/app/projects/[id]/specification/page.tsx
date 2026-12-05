@@ -4,7 +4,7 @@ import { AiisProjectSwitcher } from '@/components/AiisProjectSwitcher';
 import { GroupSpecificationsTable } from '@/components/GroupSpecificationsTable';
 import { Header } from '@/components/Header';
 import { SpecificationTable } from '@/components/SpecificationTable';
-import { SpecificationView } from '@/components/SpecificationView';
+import { SpecificationTotalsTable } from '@/components/SpecificationTotalsTable';
 import { canEditProject, getProject, getProjects } from '@/lib/projects';
 import { requireUser } from '@/lib/session';
 import {
@@ -58,18 +58,19 @@ export default async function SpecificationPage({
       />
       {/* Обе таблицы тянутся до ширины более широкой из них. */}
       <main className='flex w-fit max-w-full flex-col gap-2 p-2 *:w-full sm:p-4'>
-        <SpecificationView projectId={id} totals={totals}>
-          <SpecificationTable
-            projectId={id}
-            groupId={null}
-            title='Общие позиции проекта'
-            items={items}
-            catalog={catalog}
-            kits={kits}
-            canEdit={canEditProject(project, user)}
-          />
-          {groups.length > 0 && <GroupSpecificationsTable projectId={id} groups={groups} />}
-        </SpecificationView>
+        <SpecificationTotalsTable totals={totals} showInPurchase={false} />
+        <SpecificationTable
+          projectId={id}
+          groupId={null}
+          title='Общие позиции проекта'
+          items={items}
+          catalog={catalog}
+          kits={kits}
+          canEdit={canEditProject(project, user)}
+        />
+        {groups.length > 0 && (
+          <GroupSpecificationsTable projectId={id} groups={groups} />
+        )}
       </main>
     </div>
   );

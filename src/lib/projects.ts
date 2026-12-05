@@ -156,3 +156,35 @@ export async function requireProjectEditor(
 
   return { ok: true };
 }
+
+/// То же для закупок: закупка общая для своих проектов, поэтому менять её
+/// вправе только тот, кто может менять каждый из них. Закупка без проектов не
+/// меняется никем — проверять в ней нечего.
+export async function requireProcurementEditor(
+  procurementIds: string[],
+): Promise<ActionResult> {
+  const procurements = await prisma.procurement.findMany({
+    where: { id: { in: procurementIds } },
+    select: { projects: { select: { id: true } } },
+  });
+
+  if (procurements.length !== new Set(procurementIds).size) {
+    return { ok: false, error: 'Закупка не найдена' };
+  }
+
+  const projectIds = new Set(
+    procurements.flatMap(({ projects }) => projects.map(({ id }) => id)),
+  );
+
+  if (projectIds.size === 0) {
+    return { ok: false, error: 'В закупке нет проектов' };
+  }
+
+  for (const projectId of projectIds) {
+    const allowed = await requireProjectEditor(projectId);
+
+    if (!allowed.ok) return allowed;
+  }
+
+  return { ok: true };
+}

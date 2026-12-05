@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { SpecificationTotal } from '@/lib/specification';
-import { Check, ShoppingCart, X } from 'lucide-react';
+import { Check } from 'lucide-react';
 
 export function totalKey(total: SpecificationTotal) {
   return `total:${total.kind}:${total.model ?? ''}`;
@@ -23,33 +22,23 @@ export type RowSelection = {
   setAnchor?: (key: string) => void;
 };
 
-/// Выбор строк для закупки: кнопка «Добавить в закупку» в шапке и чекбоксы
-/// слева. Без него таблица только показывает итог.
-export type TotalsSelection = RowSelection & {
-  toggleSelecting: () => void;
-  /// Добавить выбранные строки в закупку.
-  add: () => void;
-  isPending: boolean;
-  /// Итог последнего добавления или его ошибка.
-  message: { ok: boolean; text: string } | null;
-};
-
 /// Итоговая спецификация проекта: позиции всех групп и общие, сложенные по
 /// виду и марке.
 export function SpecificationTotalsTable({
   totals,
-  selection,
-  rowSelection = selection,
+  rowSelection,
   title = 'Итоговая спецификация',
   actions,
+  showInPurchase = true,
 }: {
   totals: SpecificationTotal[];
-  selection?: TotalsSelection;
-  /// Только чекбоксы строк, без кнопок закупки: ими управляет вызывающий код.
+  /// Выбор строк кликом: им управляет вызывающий код.
   rowSelection?: RowSelection;
   title?: ReactNode;
   /// Кнопки в шапке таблицы рядом с заголовком.
   actions?: ReactNode;
+  /// Столбец «В закупке»: есть ли строка в закупке проекта.
+  showInPurchase?: boolean;
 }) {
   const selecting = rowSelection?.selecting ?? false;
   const checkboxes = selecting && !rowSelection?.hideCheckboxes;
@@ -65,41 +54,6 @@ export function SpecificationTotalsTable({
       <div className='mb-2 flex flex-wrap items-center gap-2'>
         <h2 className='text-sm font-semibold'>{title}</h2>
         {actions && <div className='ml-auto'>{actions}</div>}
-        {selection && (
-          <>
-            <Button
-              variant={selecting ? 'secondary' : 'outline'}
-              size='sm'
-              disabled={totals.length === 0}
-              onClick={selection.toggleSelecting}
-            >
-              {selecting ? <X /> : <ShoppingCart />}
-              {selecting ? 'Отмена' : 'Добавить в закупку'}
-            </Button>
-            {selecting && (
-              <>
-                <Button
-                  size='sm'
-                  disabled={selected.size === 0 || selection.isPending}
-                  onClick={selection.add}
-                >
-                  Добавить
-                </Button>
-                <span className='text-sm text-neutral-500'>
-                  Выбрано: {selected.size}
-                </span>
-              </>
-            )}
-            {selection.message && (
-              <span
-                role={selection.message.ok ? 'status' : 'alert'}
-                className={`text-sm ${selection.message.ok ? 'text-neutral-500' : 'text-red-600'}`}
-              >
-                {selection.message.text}
-              </span>
-            )}
-          </>
-        )}
       </div>
       {totals.length === 0 ? (
         <p className='text-sm text-neutral-500'>Позиций пока нет</p>
@@ -135,9 +89,11 @@ export function SpecificationTotalsTable({
                 Ед. изм.
               </th>
               <th className='px-2 py-1 text-left font-medium'>Категория</th>
-              <th className='w-28 px-2 py-1 text-center font-medium'>
-                В закупке
-              </th>
+              {showInPurchase && (
+                <th className='w-28 px-2 py-1 text-center font-medium'>
+                  В закупке
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -227,16 +183,18 @@ export function SpecificationTotalsTable({
                   </td>
                   <td className='px-2 py-1 text-center'>{total.unit}</td>
                   <td className='px-2 py-1'>{total.category ?? '—'}</td>
-                  <td className='px-2 py-1 text-center'>
-                    {total.inPurchase ? (
-                      <Check
-                        className='mx-auto size-4 text-green-600'
-                        aria-label='В закупке'
-                      />
-                    ) : (
-                      '—'
-                    )}
-                  </td>
+                  {showInPurchase && (
+                    <td className='px-2 py-1 text-center'>
+                      {total.inPurchase ? (
+                        <Check
+                          className='mx-auto size-4 text-green-600'
+                          aria-label='В закупке'
+                        />
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  )}
                 </tr>
               );
             })}

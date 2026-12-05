@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 
-import { removeFromPurchase } from '@/app/purchase-equipment/actions';
+import { cancelSupply } from '@/app/procurement/actions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,15 +13,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Trash2 } from 'lucide-react';
 
-/// «Удалить из закупки» для выбранных строк проекта: с подтверждением.
-export function RemoveFromPurchaseDialog({
-  itemIds,
-  onRemoved,
+/// «Отменить закупку» для выбранной поставки: с подтверждением. Поставка и её
+/// позиции закупки удаляются.
+export function CancelSupplyDialog({
+  supplyId,
+  supplier,
+  onCancelled,
 }: {
-  itemIds: string[];
-  onRemoved: () => void;
+  supplyId: string;
+  supplier: string;
+  onCancelled: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,9 +34,9 @@ export function RemoveFromPurchaseDialog({
     setOpen(next);
   }
 
-  function handleRemove() {
+  function handleCancel() {
     startTransition(async () => {
-      const result = await removeFromPurchase(itemIds);
+      const result = await cancelSupply(supplyId);
 
       if (!result.ok) {
         setError(result.error);
@@ -42,7 +44,7 @@ export function RemoveFromPurchaseDialog({
       }
 
       setOpen(false);
-      onRemoved();
+      onCancelled();
     });
   }
 
@@ -51,31 +53,30 @@ export function RemoveFromPurchaseDialog({
       <DialogTrigger
         render={
           <Button type='button' size='sm' variant='destructive'>
-            <Trash2 />
-            Удалить из закупки
+            Отменить закупку
           </Button>
         }
       />
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
-          <DialogTitle>Удалить из закупки?</DialogTitle>
+          <DialogTitle>Отменить закупку?</DialogTitle>
         </DialogHeader>
         <p className='text-sm'>
-          Позиций: {itemIds.length}. Если они входят в поставки, то будут
-          убраны и оттуда.
+          Поставка «{supplier}» будет удалена вместе со всеми её позициями
+          закупки.
         </p>
-        {error && <p className='text-destructive text-sm'>{error}</p>}
+        {error && <p className='text-sm text-destructive'>{error}</p>}
         <DialogFooter>
           <DialogClose render={<Button type='button' variant='outline' />}>
-            Отмена
+            Нет
           </DialogClose>
           <Button
             type='button'
             variant='destructive'
             disabled={isPending}
-            onClick={handleRemove}
+            onClick={handleCancel}
           >
-            Удалить
+            Отменить закупку
           </Button>
         </DialogFooter>
       </DialogContent>

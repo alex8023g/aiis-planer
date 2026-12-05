@@ -2,10 +2,12 @@
 
 import { refresh } from 'next/cache';
 
+import { SupplyStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
-import { hasProjectAccess, requireProjectEditor } from '@/lib/projects';
+import { hasProjectAccess, requireProcurementEditor } from '@/lib/projects';
 import { getPurchaseLines } from '@/lib/purchase-equipment';
 import { canEdit, requireUser } from '@/lib/session';
+import { cancellableSupplyStatuses } from '@/lib/supply-cancel';
 import type { ActionResult } from '@/lib/types';
 
 const MAX_PROJECTS = 100;
@@ -108,11 +110,11 @@ const MAX_PICKS = 500;
 export type SupplyPick = { kind: string; model: string | null };
 
 /// Заказать выбранные строки сводки у поставщика: заводится одна поставка
-/// (статус «Не начато»), а в ней — позиции закупки по каждому проекту
-/// закупки, где эта строка есть в спецификации, с кол-вом этого проекта.
-/// Позиция, что уже есть в закупке проекта без поставки, входит в поставку как
-/// есть: закупка хранит своё кол-во. Если у позиции поставка уже есть,
-/// ничего не пишется — перезаписать чужую поставку нельзя.
+/// (статус «Не начато»), а в ней — по позиции закупки на каждую выбранную
+/// строку, с кол-вом — итогом по спецификациям всех проектов закупки.
+/// Позиция, что уже есть в закупке без поставки, входит в поставку как есть:
+/// закупка хранит своё кол-во. Если у позиции поставка уже есть, ничего не
+/// пишется — перезаписать чужую поставку нельзя.
 export async function createSupply(
   procurementId: string,
   supplierId: string,
@@ -140,27 +142,38 @@ export async function createSupply(
   if (!procurement) return { ok: false, error: 'Закупка не найдена' };
   if (!supplier) return { ok: false, error: 'Поставщик не найден' };
 
-  for (const { id } of procurement.projects) {
-    const allowed = await requireProjectEditor(id);
+  const allowed = await requireProcurementEditor([procurementId]);
 
-    if (!allowed.ok) return allowed;
-  }
+  if (!allowed.ok) return allowed;
 
-  const linesByProject = await Promise.all(
-    procurement.projects.map(async ({ id }) => ({
-      projectId: id,
-      lines: await getPurchaseLines(id, picks),
-    })),
+  const lines = await getPurchaseLines(
+    procurement.projects.map(({ id }) => id),
+    picks,
   );
 
-  if (linesByProject.every(({ lines }) => lines.length === 0)) {
+  if (lines.length === 0) {
     return { ok: false, error: 'Строки не найдены — обновите страницу' };
   }
 
   const result = await prisma.$transaction(
     async (tx): Promise<ActionResult> => {
+      const existing = await tx.purchaseEquipmentItem.findMany({
+        where: { procurementId },
+        select: {
+          id: true,
+          kindId: true,
+          modelId: true,
+          position: true,
+          supplyId: true,
+        },
+      });
+      const byKey = new Map(
+        existing.map((item) => [`${item.kindId}:${item.modelId ?? ''}`, item]),
+      );
+      let position =
+        existing.reduce((max, item) => Math.max(max, item.position), -1) + 1;
       const toCreate: {
-        projectId: string;
+        procurementId: string;
         kindId: string;
         modelId: string | null;
         quantity: number | null;
@@ -170,41 +183,18 @@ export async function createSupply(
 
       /// Сначала читаем и проверяем всё, и только потом пишем: поставка не
       /// должна остаться пустой, если часть позиций занята.
-      for (const { projectId, lines } of linesByProject) {
-        if (lines.length === 0) continue;
+      for (const line of lines) {
+        const found = byKey.get(`${line.kindId}:${line.modelId ?? ''}`);
 
-        const existing = await tx.purchaseEquipmentItem.findMany({
-          where: { projectId },
-          select: {
-            id: true,
-            kindId: true,
-            modelId: true,
-            position: true,
-            supplyId: true,
-          },
-        });
-        const byKey = new Map(
-          existing.map((item) => [
-            `${item.kindId}:${item.modelId ?? ''}`,
-            item,
-          ]),
-        );
-        let position =
-          existing.reduce((max, item) => Math.max(max, item.position), -1) + 1;
-
-        for (const line of lines) {
-          const found = byKey.get(`${line.kindId}:${line.modelId ?? ''}`);
-
-          if (!found) {
-            toCreate.push({ projectId, ...line, position: position++ });
-          } else if (found.supplyId === null) {
-            toLink.push(found.id);
-          } else {
-            return {
-              ok: false,
-              error: 'У части позиций поставка уже есть — обновите страницу',
-            };
-          }
+        if (!found) {
+          toCreate.push({ procurementId, ...line, position: position++ });
+        } else if (found.supplyId === null) {
+          toLink.push(found.id);
+        } else {
+          return {
+            ok: false,
+            error: 'У части позиций поставка уже есть — обновите страницу',
+          };
         }
       }
 
@@ -229,6 +219,67 @@ export async function createSupply(
   );
 
   if (!result.ok) return result;
+
+  refresh();
+
+  return { ok: true };
+}
+
+/// Отменить закупку по поставке: поставка удаляется вместе с её позициями
+/// закупки — связь с поставкой каскадная, база удалит их сама. Отменить можно
+/// только до оплаты счёта.
+export async function cancelSupply(supplyId: string): Promise<ActionResult> {
+  const supply = await prisma.supply.findUnique({
+    where: { id: supplyId },
+    select: {
+      status: true,
+      purchaseItems: { select: { procurementId: true } },
+    },
+  });
+
+  if (!supply) return { ok: false, error: 'Поставка не найдена' };
+  if (!cancellableSupplyStatuses.includes(supply.status)) {
+    return { ok: false, error: 'На этом этапе закупку отменить нельзя' };
+  }
+
+  const allowed = await requireProcurementEditor(
+    supply.purchaseItems.map((item) => item.procurementId),
+  );
+
+  if (!allowed.ok) return allowed;
+
+  await prisma.supply.delete({ where: { id: supplyId } });
+
+  refresh();
+
+  return { ok: true };
+}
+
+/// Сменить статус поставки. Поставка общая для позиций закупок с разными
+/// проектами, поэтому доступ проверяется к каждому из них: менять статус вправе
+/// только тот, кто может менять все эти проекты.
+export async function updateSupplyStatus(
+  supplyId: string,
+  status: SupplyStatus,
+): Promise<ActionResult> {
+  if (!Object.values(SupplyStatus).includes(status)) {
+    return { ok: false, error: 'Неизвестный статус' };
+  }
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { supplyId },
+    select: { procurementId: true },
+  });
+
+  if (items.length === 0) return { ok: false, error: 'Поставка не найдена' };
+
+  const allowed = await requireProcurementEditor(
+    items.map((item) => item.procurementId),
+  );
+
+  if (!allowed.ok) return allowed;
+
+  await prisma.supply.update({ where: { id: supplyId }, data: { status } });
 
   refresh();
 
