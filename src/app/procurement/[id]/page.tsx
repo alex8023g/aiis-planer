@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { Header } from '@/components/Header';
@@ -9,6 +10,8 @@ import {
   type SpecificationTotal,
 } from '@/lib/specification';
 import { UserRole } from '@/lib/types';
+
+import { SummaryTable } from './SummaryTable';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,13 +81,34 @@ export default async function ProcurementDetailPage({
         {procurement.note && (
           <p className='text-sm text-neutral-500'>{procurement.note}</p>
         )}
-        {projectTotals.length > 1 && (
-          <SpecificationTotalsTable title='Сводная таблица' totals={summary} />
+        {projectTotals.length > 0 && (
+          <p className='text-sm'>
+            <span className='font-semibold'>Проекты: </span>
+            {projectTotals.map((project, index) => (
+              <span key={project.id}>
+                {index > 0 && ', '}
+                <Link
+                  href={`/projects/${project.id}/specification`}
+                  className='hover:underline'
+                >
+                  {project.name}
+                </Link>
+              </span>
+            ))}
+          </p>
         )}
+        {projectTotals.length > 1 && <SummaryTable totals={summary} />}
         {projectTotals.map((project) => (
           <SpecificationTotalsTable
             key={project.id}
-            title={project.name}
+            title={
+              <Link
+                href={`/projects/${project.id}/specification`}
+                className='hover:underline'
+              >
+                {project.name}
+              </Link>
+            }
             totals={project.totals}
           />
         ))}

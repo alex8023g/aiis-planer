@@ -25,6 +25,7 @@ export function SpecificationView({
 }) {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
@@ -33,6 +34,7 @@ export function SpecificationView({
   function toggleSelecting() {
     setSelecting((value) => !value);
     setSelectedKeys(new Set());
+    setAnchor(null);
     setMessage(null);
   }
 
@@ -83,6 +85,8 @@ export function SpecificationView({
           toggleSelecting,
           selected,
           setSelected,
+          anchor,
+          setAnchor,
           add,
           isPending,
           message,
