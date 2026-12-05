@@ -128,8 +128,8 @@ export function SpecificationTotalsTable({
               <th className='px-2 py-1 text-left font-medium'>
                 Марка / характеристика
               </th>
-              <th className='w-28 px-2 py-1 text-center font-medium'>
-                Итого кол-во
+              <th className='w-28 px-2 py-1 text-center font-medium whitespace-nowrap'>
+                Кол-во по спец-ии
               </th>
               <th className='w-24 px-2 py-1 text-center font-medium'>
                 Ед. изм.

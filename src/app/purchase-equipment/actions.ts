@@ -5,6 +5,7 @@ import { refresh } from 'next/cache';
 import { SupplyStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
 import { requireProjectEditor } from '@/lib/projects';
+import { getPurchaseLines } from '@/lib/purchase-equipment';
 import { cancellableSupplyStatuses } from '@/lib/supply-cancel';
 import type { ActionResult } from '@/lib/types';
 
@@ -20,10 +21,6 @@ export type AddToPurchaseResult =
 
 /// Больше строк разом не пишем — как и в спецификации.
 const MAX_ITEMS = 500;
-
-function pairKey(kind: string, model: string | null) {
-  return `${kind}\u0000${model ?? ''}`;
-}
 
 /// Добавить выбранные строки итога в закупку проекта. Кол-во — итог по
 /// спецификации на этот момент; строка, без кол-ва во всех позициях, остаётся
@@ -42,42 +39,11 @@ export async function addToPurchase(
     return { ok: false, error: `Не больше ${MAX_ITEMS} позиций` };
   }
 
-  const wanted = new Set(picks.map(({ kind, model }) => pairKey(kind, model)));
-  const items = await prisma.specificationItem.findMany({
-    where: { projectId },
-    select: {
-      quantity: true,
-      kindId: true,
-      modelId: true,
-      kind: { select: { name: true } },
-      model: { select: { name: true } },
-    },
-  });
-  const lines = new Map<
-    string,
-    { kindId: string; modelId: string | null; quantity: number | null }
-  >();
-
-  for (const item of items) {
-    const key = pairKey(item.kind.name, item.model?.name ?? null);
-
-    if (!wanted.has(key)) continue;
-
-    const line = lines.get(key) ?? {
-      kindId: item.kindId,
-      modelId: item.modelId,
-      quantity: null,
-    };
-
-    if (item.quantity !== null)
-      line.quantity = (line.quantity ?? 0) + item.quantity;
-
-    lines.set(key, line);
-  }
+  const lines = await getPurchaseLines(projectId, picks);
 
   /// Выбранные строки могли пропасть из спецификации, пока страница была
   /// открыта: добавлять нечего.
-  if (lines.size === 0) {
+  if (lines.length === 0) {
     return { ok: false, error: 'Строки не найдены — обновите страницу' };
   }
 
@@ -93,7 +59,7 @@ export async function addToPurchase(
       existing.reduce((max, item) => Math.max(max, item.position), -1) + 1;
     const data = [];
 
-    for (const line of lines.values()) {
+    for (const line of lines) {
       if (present.has(`${line.kindId}:${line.modelId ?? ''}`)) continue;
 
       data.push({
@@ -112,7 +78,7 @@ export async function addToPurchase(
 
   refresh();
 
-  return { ok: true, added, skipped: lines.size - added };
+  return { ok: true, added, skipped: lines.length - added };
 }
 
 /// Убрать выбранные позиции из закупки. Позиции могут входить в поставки:

@@ -210,3 +210,56 @@ export async function getPurchases(
 
   return [...purchases.values()];
 }
+
+/// Строка итога проекта, как её хранит закупка: вид, марка и кол-во по
+/// спецификации.
+export type PurchaseLine = {
+  kindId: string;
+  modelId: string | null;
+  /// null — кол-во не указано ни в одной позиции.
+  quantity: number | null;
+};
+
+function pickKey(kind: string, model: string | null) {
+  return `${kind}\u0000${model ?? ''}`;
+}
+
+/// Выбранные строки итога проекта (по виду и марке), посчитанные заново по
+/// спецификации: кол-во с браузера не берём. Строки, которых в спецификации
+/// проекта уже нет, пропускаются.
+export async function getPurchaseLines(
+  projectId: string,
+  picks: { kind: string; model: string | null }[],
+): Promise<PurchaseLine[]> {
+  const wanted = new Set(picks.map(({ kind, model }) => pickKey(kind, model)));
+  const items = await prisma.specificationItem.findMany({
+    where: { projectId },
+    select: {
+      quantity: true,
+      kindId: true,
+      modelId: true,
+      kind: { select: { name: true } },
+      model: { select: { name: true } },
+    },
+  });
+  const lines = new Map<string, PurchaseLine>();
+
+  for (const item of items) {
+    const key = pickKey(item.kind.name, item.model?.name ?? null);
+
+    if (!wanted.has(key)) continue;
+
+    const line = lines.get(key) ?? {
+      kindId: item.kindId,
+      modelId: item.modelId,
+      quantity: null,
+    };
+
+    if (item.quantity !== null)
+      line.quantity = (line.quantity ?? 0) + item.quantity;
+
+    lines.set(key, line);
+  }
+
+  return [...lines.values()];
+}

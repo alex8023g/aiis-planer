@@ -3,14 +3,30 @@
 import { Pencil, X } from 'lucide-react';
 import { useState } from 'react';
 
-import { SpecificationTotalsTable } from '@/components/SpecificationTotalsTable';
+import {
+  SelectSupplierDialog,
+  type Supplier,
+} from '@/app/procurement/[id]/SelectSupplierDialog';
+import { createSupply } from '@/app/procurement/actions';
+import {
+  SpecificationTotalsTable,
+  totalKey,
+} from '@/components/SpecificationTotalsTable';
 import { Button } from '@/components/ui/button';
 import type { SpecificationTotal } from '@/lib/specification';
 
 /// Сводная таблица закупки. Кнопка «Редактировать» включает выбор строк,
 /// можно отметить одну или несколько кликом по строке, без чекбоксов.
 /// Shift+клик отмечает все строки между предыдущей выбранной и текущей.
-export function SummaryTable({ totals }: { totals: SpecificationTotal[] }) {
+export function SummaryTable({
+  procurementId,
+  totals,
+  suppliers,
+}: {
+  procurementId: string;
+  totals: SpecificationTotal[];
+  suppliers: Supplier[];
+}) {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelectedKeys] = useState<Set<string>>(new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -19,6 +35,22 @@ export function SummaryTable({ totals }: { totals: SpecificationTotal[] }) {
     setSelecting((value) => !value);
     setSelectedKeys(new Set());
     setAnchor(null);
+  }
+
+  /// Заказать выбранные строки у поставщика; после успеха выбор снимается.
+  async function chooseSupplier(supplierId: string) {
+    const picks = totals
+      .filter((total) => selected.has(totalKey(total)))
+      .map(({ kind, model }) => ({ kind, model }));
+    const result = await createSupply(procurementId, supplierId, picks);
+
+    if (result.ok) {
+      setSelecting(false);
+      setSelectedKeys(new Set());
+      setAnchor(null);
+    }
+
+    return result;
   }
 
   function setSelected(keys: string[], checked: boolean) {
@@ -52,6 +84,13 @@ export function SummaryTable({ totals }: { totals: SpecificationTotal[] }) {
             <span className='text-sm text-neutral-500'>
               Выбрано: {selected.size}
             </span>
+          )}
+          {selected.size > 0 && (
+            <SelectSupplierDialog
+              suppliers={suppliers}
+              rowCount={selected.size}
+              onSubmit={chooseSupplier}
+            />
           )}
           <Button
             variant={selecting ? 'secondary' : 'outline'}

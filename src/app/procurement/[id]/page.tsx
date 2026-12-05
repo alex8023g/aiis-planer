@@ -72,6 +72,10 @@ export default async function ProcurementDetailPage({
       totals: await getSpecificationTotals(project.id),
     })),
   );
+  const suppliers = await prisma.supplier.findMany({
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  });
   const summary = sumTotals(projectTotals.flatMap((project) => project.totals));
 
   return (
@@ -97,7 +101,13 @@ export default async function ProcurementDetailPage({
             ))}
           </p>
         )}
-        {projectTotals.length > 1 && <SummaryTable totals={summary} />}
+        {projectTotals.length > 1 && (
+          <SummaryTable
+            procurementId={id}
+            totals={summary}
+            suppliers={suppliers}
+          />
+        )}
         {projectTotals.map((project) => (
           <SpecificationTotalsTable
             key={project.id}
