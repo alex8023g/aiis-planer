@@ -116,6 +116,7 @@ export default async function ProcurementDetailPage({
               statusLabel: supplyStatusLabels[status],
               rows: rows.map((row) => ({
                 key: `${row.kind}|${row.model}|${row.unit}`,
+                itemId: row.itemId,
                 kind: row.kind,
                 model: row.model,
                 quantity: row.quantity,

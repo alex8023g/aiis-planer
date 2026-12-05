@@ -285,3 +285,36 @@ export async function updateSupplyStatus(
 
   return { ok: true };
 }
+
+/// Сменить кол-во позиции закупки. Кол-во — целое больше нуля или null
+/// («ещё не посчитали»), как и в спецификации. Закупка хранит своё кол-во, так
+/// что спецификации проектов от правки не меняются.
+export async function updatePurchaseQuantity(
+  itemId: string,
+  quantity: number | null,
+): Promise<ActionResult> {
+  if (quantity !== null && (!Number.isInteger(quantity) || quantity <= 0)) {
+    return { ok: false, error: 'Кол-во — целое число больше нуля или пусто' };
+  }
+  if (!UUID.test(itemId)) return { ok: false, error: 'Позиция не найдена' };
+
+  const item = await prisma.purchaseEquipmentItem.findUnique({
+    where: { id: itemId },
+    select: { procurementId: true },
+  });
+
+  if (!item) return { ok: false, error: 'Позиция не найдена' };
+
+  const allowed = await requireProcurementEditor([item.procurementId]);
+
+  if (!allowed.ok) return allowed;
+
+  await prisma.purchaseEquipmentItem.update({
+    where: { id: itemId },
+    data: { quantity },
+  });
+
+  refresh();
+
+  return { ok: true };
+}

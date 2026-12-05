@@ -19,6 +19,9 @@ const supplyStatusOrder = Object.keys(supplyStatusLabels) as SupplyStatus[];
 
 /// Позиция поставки: вид, марка и кол-во.
 type SupplyRow = {
+  /// Позиция закупки, если строка состоит ровно из одной: её кол-во можно
+  /// править. У строки, сложенной из нескольких позиций, null.
+  itemId: string | null;
   kind: string;
   model: string | null;
   category: string | null;
@@ -53,6 +56,8 @@ function mergeRows(rows: SupplyRow[]): SupplyRow[] {
       continue;
     }
 
+    existing.itemId = null;
+
     if (row.quantity !== null) {
       existing.quantity = (existing.quantity ?? 0) + row.quantity;
     }
@@ -82,6 +87,7 @@ export async function getProcurementSupplies(
     where: { procurementId, supplyId: { not: null } },
     orderBy: { position: 'asc' },
     select: {
+      id: true,
       quantity: true,
       kind: {
         select: {
@@ -115,6 +121,7 @@ export async function getProcurementSupplies(
     };
 
     group.rows.push({
+      itemId: item.id,
       kind: item.kind.name,
       model: item.model?.name ?? null,
       category: item.kind.category?.name ?? null,
