@@ -145,7 +145,11 @@ export function SuppliesTable({
             <th className='w-24 px-2 py-1 text-center font-medium'>Ед. изм.</th>
             <th className='px-2 py-1 text-left font-medium'>Категория</th>
             <th className='px-2 py-1 text-left font-medium'>Поставщик</th>
-            <th className='px-2 py-1 text-left font-medium'>Статус поставки</th>
+            {/* Ширина под самый длинный статус, чтобы таблица не прыгала, когда
+                «Редактировать» заменяет подпись списком. */}
+            <th className='w-64 px-2 py-1 text-left font-medium'>
+              Статус поставки
+            </th>
           </tr>
         </thead>
         <tbody>

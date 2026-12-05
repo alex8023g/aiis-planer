@@ -142,6 +142,56 @@ export function summarizeSupplies(purchases: ProjectPurchase[]): SupplyGroup[] {
     );
 }
 
+/// Поставки, заказанные в рамках закупки: позиции по поставкам, сложенные так
+/// же, как в summarizeSupplies. Поставки без закупки сюда не попадают.
+export async function getProcurementSupplies(
+  procurementId: string,
+): Promise<SupplyGroup[]> {
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { supply: { procurementId } },
+    orderBy: [{ project: { createdAt: 'asc' } }, { position: 'asc' }],
+    select: {
+      id: true,
+      quantity: true,
+      note: true,
+      kind: {
+        select: {
+          name: true,
+          unit: true,
+          category: { select: { name: true } },
+        },
+      },
+      model: { select: { name: true } },
+      supply: {
+        select: {
+          id: true,
+          status: true,
+          supplier: { select: { name: true } },
+        },
+      },
+    },
+  });
+
+  return summarizeSupplies([
+    {
+      projectId: procurementId,
+      projectName: '',
+      rows: items.map((item) => ({
+        id: item.id,
+        kind: item.kind.name,
+        model: item.model?.name ?? null,
+        category: item.kind.category?.name ?? null,
+        quantity: item.quantity,
+        unit: item.kind.unit,
+        note: item.note,
+        supplier: item.supply?.supplier.name ?? null,
+        supplyStatus: item.supply?.status ?? null,
+        supplyId: item.supply?.id ?? null,
+      })),
+    },
+  ]);
+}
+
 /// Имена поставщиков для подсказки в окне «Добавить поставщика».
 export async function getSupplierNames(): Promise<string[]> {
   const suppliers = await prisma.supplier.findMany({

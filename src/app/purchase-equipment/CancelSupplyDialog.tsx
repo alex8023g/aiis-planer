@@ -14,8 +14,8 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 
-/// «Отменить закупку» для выбранной поставки: с подтверждением. Позиции
-/// вернутся в сводку.
+/// «Отменить закупку» для выбранной поставки: с подтверждением. Поставка и её
+/// позиции закупки удаляются.
 export function CancelSupplyDialog({
   supplyId,
   supplier,
@@ -62,10 +62,10 @@ export function CancelSupplyDialog({
           <DialogTitle>Отменить закупку?</DialogTitle>
         </DialogHeader>
         <p className='text-sm'>
-          Поставка «{supplier}» будет удалена, а её позиции вернутся в сводку по
-          всем проектам.
+          Поставка «{supplier}» будет удалена вместе со всеми её позициями
+          закупки.
         </p>
-        {error && <p className='text-destructive text-sm'>{error}</p>}
+        {error && <p className='text-sm text-destructive'>{error}</p>}
         <DialogFooter>
           <DialogClose render={<Button type='button' variant='outline' />}>
             Нет

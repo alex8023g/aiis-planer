@@ -126,10 +126,9 @@ export async function removeFromPurchase(
 
 const MAX_SUPPLIER_NAME = 200;
 
-/// Отменить закупку по поставке: позиции возвращаются в сводку (без поставщика
-/// и статуса), сама поставка удаляется. Отменить можно только до оплаты счёта.
-/// Позиции удалять нельзя — связь с поставкой каскадная, поэтому сначала
-/// отвязываем их.
+/// Отменить закупку по поставке: поставка удаляется вместе с её позициями
+/// закупки — связь с поставкой каскадная, база удалит их сама. Отменить можно
+/// только до оплаты счёта.
 export async function cancelSupply(supplyId: string): Promise<ActionResult> {
   const supply = await prisma.supply.findUnique({
     where: { id: supplyId },
@@ -149,13 +148,7 @@ export async function cancelSupply(supplyId: string): Promise<ActionResult> {
     if (!allowed.ok) return allowed;
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.purchaseEquipmentItem.updateMany({
-      where: { supplyId },
-      data: { supplyId: null },
-    });
-    await tx.supply.delete({ where: { id: supplyId } });
-  });
+  await prisma.supply.delete({ where: { id: supplyId } });
 
   refresh();
 

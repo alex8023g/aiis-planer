@@ -1,10 +1,16 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { SuppliesTable } from '@/app/purchase-equipment/SuppliesTable';
 import { Header } from '@/components/Header';
+import type { SupplyStatus } from '@/generated/prisma/enums';
 import { SpecificationTotalsTable } from '@/components/SpecificationTotalsTable';
 import { prisma } from '@/lib/prisma';
-import { requireUser } from '@/lib/session';
+import {
+  getProcurementSupplies,
+  supplyStatusLabels,
+} from '@/lib/purchase-equipment';
+import { canEdit, requireUser } from '@/lib/session';
 import {
   getSpecificationTotals,
   type SpecificationTotal,
@@ -76,6 +82,7 @@ export default async function ProcurementDetailPage({
     select: { id: true, name: true },
     orderBy: { name: 'asc' },
   });
+  const supplies = await getProcurementSupplies(id);
   const summary = sumTotals(projectTotals.flatMap((project) => project.totals));
 
   return (
@@ -100,6 +107,27 @@ export default async function ProcurementDetailPage({
               </span>
             ))}
           </p>
+        )}
+        {supplies.length > 0 && (
+          <SuppliesTable
+            groups={supplies.map(({ rows, status, ...group }) => ({
+              ...group,
+              status,
+              statusLabel: supplyStatusLabels[status],
+              rows: rows.map((row) => ({
+                key: `${row.kind}|${row.model}|${row.unit}`,
+                kind: row.kind,
+                model: row.model,
+                quantity: row.quantity,
+                unit: row.unit,
+                category: row.category,
+              })),
+            }))}
+            statusOptions={Object.entries(supplyStatusLabels).map(
+              ([value, label]) => ({ value: value as SupplyStatus, label }),
+            )}
+            canEdit={canEdit(user)}
+          />
         )}
         {projectTotals.length > 1 && (
           <SummaryTable
