@@ -209,7 +209,11 @@ export async function createSupply(
       }
 
       const supply = await tx.supply.create({
-        data: { supplierId: supplier.id, status: 'NOT_STARTED' },
+        data: {
+          supplierId: supplier.id,
+          procurementId,
+          status: 'NOT_STARTED',
+        },
       });
 
       await tx.purchaseEquipmentItem.createMany({

@@ -172,6 +172,7 @@ model Procurement {
   name      String
   note      String?
   projects  Project[]
+  supplies  Supply[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -201,9 +202,16 @@ model Supplier {
 model Supply {
   id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   supplierId    String                  @db.Uuid
-  supplier      Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  supplier      Supplier                @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  /// Закупка, в рамках которой заказана поставка. Необязательна: поставки,
+  /// что были до связи, остаются без закупки. Restrict — закупку с поставками
+  /// не удалить: поставка унесла бы за собой позиции закупки проектов.
+  procurementId String?                 @db.Uuid
+  procurement   Procurement?            @relation(fields: [procurementId], references: [id], onDelete: Restrict)
   purchaseItems PurchaseEquipmentItem[]
   status        SupplyStatus
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
+
+  @@index([procurementId])
 }
