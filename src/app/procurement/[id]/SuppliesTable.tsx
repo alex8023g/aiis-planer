@@ -2,7 +2,10 @@
 
 import { useState, useTransition } from 'react';
 
-import { updateSupplyStatus } from '@/app/purchase-equipment/actions';
+import {
+  updatePurchaseQuantity,
+  updateSupplyStatus,
+} from '@/app/procurement/actions';
 import { Button } from '@/components/ui/button';
 import type { SupplyStatus } from '@/generated/prisma/enums';
 import { cancellableSupplyStatuses } from '@/lib/supply-cancel';
@@ -19,6 +22,9 @@ export type SupplyDisplayGroup = {
   statusLabel: string;
   rows: {
     key: string;
+    /// Позиция закупки, если строка состоит ровно из одной: её кол-во можно
+    /// править.
+    itemId: string | null;
     kind: string;
     model: string | null;
     quantity: number | null;
@@ -78,8 +84,61 @@ function StatusSelect({
   );
 }
 
+/// Кол-во позиции закупки: целое больше нуля или пусто. Сохраняется, когда
+/// поле теряет фокус или нажат Enter; при ошибке возвращается прежнее значение.
+function QuantityInput({
+  itemId,
+  quantity,
+}: {
+  itemId: string;
+  quantity: number | null;
+}) {
+  const initial = quantity === null ? '' : String(quantity);
+  const [value, setValue] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function save() {
+    const text = value.trim();
+
+    if (text === initial) return;
+
+    const next = text === '' ? null : Number(text);
+
+    startTransition(async () => {
+      const result = await updatePurchaseQuantity(itemId, next);
+
+      if (result.ok) {
+        setError(null);
+      } else {
+        setError(result.error);
+        setValue(initial);
+      }
+    });
+  }
+
+  return (
+    <div>
+      <input
+        aria-label='Кол-во'
+        inputMode='numeric'
+        value={value}
+        disabled={isPending}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={save}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+        className='w-full rounded border border-neutral-300 bg-transparent px-1 py-0.5 text-center dark:border-neutral-700'
+      />
+      {error && <p className='text-xs text-red-600'>{error}</p>}
+    </div>
+  );
+}
+
 /// Таблица поставок. «Редактировать» включает режим, где статус каждой
-/// поставки выбирается из списка и сохраняется сразу.
+/// поставки выбирается из списка, а кол-во позиции вводится в поле; всё
+/// сохраняется сразу.
 export function SuppliesTable({
   groups,
   statusOptions,
@@ -145,7 +204,11 @@ export function SuppliesTable({
             <th className='w-24 px-2 py-1 text-center font-medium'>Ед. изм.</th>
             <th className='px-2 py-1 text-left font-medium'>Категория</th>
             <th className='px-2 py-1 text-left font-medium'>Поставщик</th>
-            <th className='px-2 py-1 text-left font-medium'>Статус поставки</th>
+            {/* Ширина под самый длинный статус, чтобы таблица не прыгала, когда
+                «Редактировать» заменяет подпись списком. */}
+            <th className='w-64 px-2 py-1 text-left font-medium'>
+              Статус поставки
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -173,7 +236,15 @@ export function SuppliesTable({
                   <td className='px-2 py-1'>{row.kind}</td>
                   <td className='px-2 py-1'>{row.model ?? '—'}</td>
                   <td className='px-2 py-1 text-center'>
-                    {row.quantity ?? '—'}
+                    {editing && canEdit && row.itemId ? (
+                      <QuantityInput
+                        key={`${row.itemId}:${row.quantity}`}
+                        itemId={row.itemId}
+                        quantity={row.quantity}
+                      />
+                    ) : (
+                      (row.quantity ?? '—')
+                    )}
                   </td>
                   <td className='px-2 py-1 text-center'>{row.unit}</td>
                   <td className='px-2 py-1'>{row.category ?? '—'}</td>

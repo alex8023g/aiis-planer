@@ -25,7 +25,7 @@ const pageTitles = {
   warehouse: 'Склад',
   meterreader: 'MeterReader',
   specification: 'Спецификация',
-  purchaseequipment: 'Закупка оборудования',
+  procurement: 'Закупки',
   pnr: 'ПНР',
   modemsimcard: 'Модемы и SIM',
   sidictionaryats: 'Справочник СИ АТС',
