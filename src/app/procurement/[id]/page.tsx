@@ -155,7 +155,7 @@ export default async function ProcurementDetailPage({
             canEdit={canEdit(user)}
           />
         )}
-        {projectTotals.length > 1 && (
+        {projectTotals.length > 0 && (
           <SummaryTable
             procurementId={id}
             totals={summary}
