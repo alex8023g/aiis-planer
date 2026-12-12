@@ -3,6 +3,14 @@
 import { refresh } from 'next/cache';
 
 import { SupplyStatus } from '@/generated/prisma/enums';
+import { allowedFileTypes, MAX_FILE_SIZE } from '@/lib/contract-files';
+import {
+  BUCKET,
+  deliveryReceiptObjectKey,
+  ensureBucket,
+  invoiceObjectKey,
+  minio,
+} from '@/lib/minio';
 import { prisma } from '@/lib/prisma';
 import { hasProjectAccess, requireProcurementEditor } from '@/lib/projects';
 import { getPurchaseLines } from '@/lib/purchase-equipment';
@@ -313,6 +321,232 @@ export async function updatePurchaseQuantity(
     where: { id: itemId },
     data: { quantity },
   });
+
+  refresh();
+
+  return { ok: true };
+}
+
+/// Загрузить счёт поставки в MinIO. Счёт один: новый файл заменяет прежний,
+/// старый объект убирается из бакета. Проверки файла — те же, что у сканов
+/// договоров; право — как у смены статуса поставки: закупки ищутся по её
+/// позициям, менять может тот, кто может менять каждую.
+export async function uploadSupplyInvoice(
+  supplyId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const file = formData.get('file');
+
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, error: 'Выберите файл' };
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    return { ok: false, error: 'Файл больше 25 МБ' };
+  }
+
+  if (!allowedFileTypes.has(file.type)) {
+    return { ok: false, error: `Недопустимый тип файла: ${file.type || '—'}` };
+  }
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { supplyId },
+    select: { procurementId: true },
+  });
+
+  if (items.length === 0) return { ok: false, error: 'Поставка не найдена' };
+
+  const allowed = await requireProcurementEditor(
+    items.map((item) => item.procurementId),
+  );
+
+  if (!allowed.ok) return allowed;
+
+  const user = await requireUser();
+
+  await ensureBucket();
+
+  const key = invoiceObjectKey(supplyId, file.name);
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  await minio.putObject(BUCKET, key, buffer, buffer.length, {
+    'Content-Type': file.type,
+  });
+
+  let previousKey: string | null = null;
+
+  try {
+    const previous = await prisma.supplyInvoice.findUnique({
+      where: { supplyId },
+      select: { objectKey: true },
+    });
+
+    previousKey = previous?.objectKey ?? null;
+
+    await prisma.supplyInvoice.upsert({
+      where: { supplyId },
+      create: {
+        supplyId,
+        objectKey: key,
+        fileName: file.name,
+        contentType: file.type,
+        size: buffer.length,
+        uploadedBy: user.email,
+      },
+      update: {
+        objectKey: key,
+        fileName: file.name,
+        contentType: file.type,
+        size: buffer.length,
+        uploadedBy: user.email,
+        createdAt: new Date(),
+      },
+    });
+  } catch (error) {
+    /// База не приняла строку — объект в бакете больше никому не нужен, и
+    /// найти его потом будет нечем: ссылки на него нет нигде.
+    await minio.removeObject(BUCKET, key).catch(() => {});
+    throw error;
+  }
+
+  /// Старый счёт уже заменён в базе — объект никому не нужен. Ошибку глотаем:
+  /// загрузка удалась, а осиротевший объект — меньшее зло, чем ложный отказ.
+  if (previousKey) {
+    await minio.removeObject(BUCKET, previousKey).catch(() => {});
+  }
+
+  refresh();
+
+  return { ok: true };
+}
+
+/// Загрузить ТН/УПД поставки в MinIO. В отличие от счёта их у поставки
+/// несколько: каждый файл — отдельная строка, прежние не трогаем. Файл один на
+/// вызов — потолок тела запроса (bodySizeLimit) общий на все файлы. Тип не
+/// ограничен: к ТН/УПД прикладывают что придётся; право — как у загрузки счёта.
+export async function uploadDeliveryReceipt(
+  supplyId: string,
+  formData: FormData,
+): Promise<ActionResult> {
+  const file = formData.get('file');
+
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, error: 'Выберите файл' };
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    return { ok: false, error: 'Файл больше 25 МБ' };
+  }
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { supplyId },
+    select: { procurementId: true },
+  });
+
+  if (items.length === 0) return { ok: false, error: 'Поставка не найдена' };
+
+  const allowed = await requireProcurementEditor(
+    items.map((item) => item.procurementId),
+  );
+
+  if (!allowed.ok) return allowed;
+
+  const user = await requireUser();
+
+  await ensureBucket();
+
+  /// Браузер не всегда знает тип файла: без него Content-Type пустой.
+  const contentType = file.type || 'application/octet-stream';
+  const key = deliveryReceiptObjectKey(supplyId, file.name);
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  await minio.putObject(BUCKET, key, buffer, buffer.length, {
+    'Content-Type': contentType,
+  });
+
+  try {
+    await prisma.deliveryReceipt.create({
+      data: {
+        supplyId,
+        objectKey: key,
+        fileName: file.name,
+        contentType,
+        size: buffer.length,
+        uploadedBy: user.email,
+      },
+    });
+  } catch (error) {
+    /// База не приняла строку — объект в бакете больше никому не нужен, и
+    /// найти его потом будет нечем: ссылки на него нет нигде.
+    await minio.removeObject(BUCKET, key).catch(() => {});
+    throw error;
+  }
+
+  refresh();
+
+  return { ok: true };
+}
+
+/// Удалить ТН/УПД поставки: объект в бакете и строку в базе. Право — как у
+/// загрузки: менять может тот, кто может менять закупки поставки.
+export async function deleteDeliveryReceipt(
+  receiptId: string,
+): Promise<ActionResult> {
+  const receipt = await prisma.deliveryReceipt.findUnique({
+    where: { id: receiptId },
+    select: { objectKey: true, supplyId: true },
+  });
+
+  if (!receipt) return { ok: false, error: 'Файл не найден' };
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { supplyId: receipt.supplyId },
+    select: { procurementId: true },
+  });
+
+  const allowed = await requireProcurementEditor(
+    items.map((item) => item.procurementId),
+  );
+
+  if (!allowed.ok) return allowed;
+
+  /// Сначала объект, потом строка: если упадёт удаление из бакета, ссылка
+  /// останется рабочей. В обратном порядке получился бы файл-призрак.
+  await minio.removeObject(BUCKET, receipt.objectKey);
+  await prisma.deliveryReceipt.delete({ where: { id: receiptId } });
+
+  refresh();
+
+  return { ok: true };
+}
+
+/// Удалить счёт поставки: объект в бакете и строку в базе. Право — как у
+/// загрузки счёта.
+export async function deleteSupplyInvoice(
+  invoiceId: string,
+): Promise<ActionResult> {
+  const invoice = await prisma.supplyInvoice.findUnique({
+    where: { id: invoiceId },
+    select: { objectKey: true, supplyId: true },
+  });
+
+  if (!invoice) return { ok: false, error: 'Файл не найден' };
+
+  const items = await prisma.purchaseEquipmentItem.findMany({
+    where: { supplyId: invoice.supplyId },
+    select: { procurementId: true },
+  });
+
+  const allowed = await requireProcurementEditor(
+    items.map((item) => item.procurementId),
+  );
+
+  if (!allowed.ok) return allowed;
+
+  /// Сначала объект, потом строка: если упадёт удаление из бакета, ссылка
+  /// останется рабочей. В обратном порядке получился бы файл-призрак.
+  await minio.removeObject(BUCKET, invoice.objectKey);
+  await prisma.supplyInvoice.delete({ where: { id: invoiceId } });
 
   refresh();
 

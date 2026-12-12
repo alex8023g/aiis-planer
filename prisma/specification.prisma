@@ -203,18 +203,66 @@ model Supplier {
 }
 
 model Supply {
-  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  supplierId    String                  @db.Uuid
-  supplier      Supplier                @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  id               String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplierId       String                  @db.Uuid
+  supplier         Supplier                @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   /// Закупка, в рамках которой заказана поставка. Необязательна: поставки,
   /// что были до связи, остаются без закупки. Restrict — закупку с поставками
   /// не удалить: поставка унесла бы за собой позиции закупки проектов.
-  procurementId String?                 @db.Uuid
-  procurement   Procurement?            @relation(fields: [procurementId], references: [id], onDelete: Restrict)
-  purchaseItems PurchaseEquipmentItem[]
-  status        SupplyStatus
-  createdAt     DateTime                @default(now())
-  updatedAt     DateTime                @updatedAt
+  procurementId    String?                 @db.Uuid
+  procurement      Procurement?            @relation(fields: [procurementId], references: [id], onDelete: Restrict)
+  purchaseItems    PurchaseEquipmentItem[]
+  invoice          SupplyInvoice?
+  deliveryReceipts DeliveryReceipt[]
+  status           SupplyStatus
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
 
   @@index([procurementId])
+}
+
+/// Счёт поставки в MinIO: в базе — метаданные, сам файл лежит в бакете
+/// (см. src/lib/minio.ts). Счёт у поставки один: supplyId уникален, новый файл
+/// заменяет прежний. Как и у ContractFile, Cascade убирает строку вместе с
+/// поставкой, но объект в бакете остаётся: база про бакет ничего не знает.
+model SupplyInvoice {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplyId    String   @unique @db.Uuid
+  supply      Supply   @relation(fields: [supplyId], references: [id], onDelete: Cascade)
+  /// Ключ объекта в бакете — он же путь к файлу, поэтому уникален.
+  objectKey   String   @unique
+  /// Имя файла как у пользователя на диске: его отдаём при скачивании, а в
+  /// ключе объекта лежит очищенный вариант.
+  fileName    String
+  contentType String
+  size        Int
+  /// Почта загрузившего, а не id: пользователя могут удалить, а история
+  /// загрузок должна пережить это.
+  uploadedBy  String?
+  createdAt   DateTime @default(now())
+}
+
+/// ТН/УПД поставки (транспортная накладная или универсальный передаточный
+/// документ) в MinIO: в базе — метаданные, файл лежит в бакете (см.
+/// src/lib/minio.ts). В отличие от счёта, документов у поставки может быть
+/// несколько — по одному на каждую отгрузку, — поэтому supplyId не уникален.
+/// Cascade убирает строку вместе с поставкой, но объект в бакете остаётся: база
+/// про бакет ничего не знает.
+model DeliveryReceipt {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplyId    String   @db.Uuid
+  supply      Supply   @relation(fields: [supplyId], references: [id], onDelete: Cascade)
+  /// Ключ объекта в бакете — он же путь к файлу, поэтому уникален.
+  objectKey   String   @unique
+  /// Имя файла как у пользователя на диске: его отдаём при скачивании, а в
+  /// ключе объекта лежит очищенный вариант.
+  fileName    String
+  contentType String
+  size        Int
+  /// Почта загрузившего, а не id: пользователя могут удалить, а история
+  /// загрузок должна пережить это.
+  uploadedBy  String?
+  createdAt   DateTime @default(now())
+
+  @@index([supplyId])
 }

@@ -35,6 +35,13 @@ export type SupplyGroup = {
   supplyId: string;
   supplier: string;
   status: SupplyStatus;
+  /// Счёт поставки — файл в MinIO, отдаётся через
+  /// src/app/api/supplies/invoices/[id]/route.ts. null — счёт ещё не загружен.
+  invoice: { id: string; fileName: string } | null;
+  /// ТН/УПД поставки — файлы в MinIO, отдаются через
+  /// src/app/api/supplies/delivery-receipts/[id]/route.ts. Их может быть
+  /// несколько; по порядку загрузки.
+  deliveryReceipts: { id: string; fileName: string }[];
   rows: SupplyRow[];
 };
 
@@ -102,13 +109,24 @@ export async function getProcurementSupplies(
           id: true,
           status: true,
           supplier: { select: { name: true } },
+          invoice: { select: { id: true, fileName: true } },
+          deliveryReceipts: {
+            select: { id: true, fileName: true },
+            orderBy: { createdAt: 'asc' },
+          },
         },
       },
     },
   });
   const bySupply = new Map<
     string,
-    { supplier: string; status: SupplyStatus; rows: SupplyRow[] }
+    {
+      supplier: string;
+      status: SupplyStatus;
+      invoice: { id: string; fileName: string } | null;
+      deliveryReceipts: { id: string; fileName: string }[];
+      rows: SupplyRow[];
+    }
   >();
 
   for (const item of items) {
@@ -117,6 +135,8 @@ export async function getProcurementSupplies(
     const group = bySupply.get(item.supply.id) ?? {
       supplier: item.supply.supplier.name,
       status: item.supply.status,
+      invoice: item.supply.invoice,
+      deliveryReceipts: item.supply.deliveryReceipts,
       rows: [],
     };
 
@@ -132,12 +152,16 @@ export async function getProcurementSupplies(
   }
 
   return [...bySupply.entries()]
-    .map(([supplyId, { supplier, status, rows }]) => ({
-      supplyId,
-      supplier,
-      status,
-      rows: mergeRows(rows),
-    }))
+    .map(
+      ([supplyId, { supplier, status, invoice, deliveryReceipts, rows }]) => ({
+        supplyId,
+        supplier,
+        status,
+        invoice,
+        deliveryReceipts,
+        rows: mergeRows(rows),
+      }),
+    )
     .sort(
       (a, b) =>
         collator.compare(a.supplier, b.supplier) ||

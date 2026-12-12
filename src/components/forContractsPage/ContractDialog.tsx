@@ -37,6 +37,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import type { ContractSource } from '@/generated/prisma/enums';
 import {
+  acceptedFiles,
   formatSize,
   MAX_FILE_SIZE,
   openHref,
@@ -50,11 +51,6 @@ import { contractSourceLabels, contractSources } from '@/lib/contract-sources';
 /// нормальное состояние, а не ошибка ввода (см. validate в
 /// src/app/contracts/actions.ts).
 const noErrors = { number: false, amount: false };
-
-/// Те же типы, что пропускает uploadContractFile: фильтр в окне выбора лишь
-/// подсказка, настоящая проверка — на сервере.
-const acceptedFiles =
-  '.pdf,.jpg,.jpeg,.png,.heic,.tif,.tiff,.doc,.docx,.xls,.xlsx';
 
 export type ContractDialogProps = {
   open: boolean;

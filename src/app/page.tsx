@@ -7,6 +7,7 @@ import {
   LayoutList,
   Mail,
   Package,
+  ShoppingCart,
   Users,
   Warehouse,
   type LucideIcon,
@@ -105,6 +106,12 @@ export default async function HomePage() {
               title='Договоры'
               description='Договоры и дополнительные соглашения'
               // soon
+            />
+            <SectionLink
+              href='/procurement'
+              icon={ShoppingCart}
+              title='Закупки'
+              description='Закупки оборудования, поставки и документы'
             />
             <SectionLink
               href='/tenders'

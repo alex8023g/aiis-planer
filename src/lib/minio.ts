@@ -14,7 +14,7 @@ if (!endPoint || !accessKey || !secretKey) {
 
 /// Бакет — в переменной, а не константой в коде: на проде он может называться
 /// иначе, а заводить ради этого отдельную сборку незачем.
-export const BUCKET = process.env.MINIO_BUCKET || 'contracts';
+export const BUCKET = process.env.MINIO_BUCKET || 'epr';
 
 const createMinioClient = () =>
   new Client({
@@ -51,7 +51,22 @@ export async function ensureBucket(): Promise<void> {
 /// оставляем для читаемости при разборе бакета глазами, но чистим от всего, что
 /// ломает путь. Настоящее имя для скачивания хранится в базе.
 export function objectKey(contractId: string, fileName: string): string {
-  const safe = fileName.replace(/[/\\]/g, '_').replace(/\s+/g, '_').slice(-100);
+  return `contracts/${contractId}/${randomUUID()}-${safeFileName(fileName)}`;
+}
 
-  return `contracts/${contractId}/${randomUUID()}-${safe}`;
+/// Ключ счёта поставки: invoices/<id поставки>/<uuid>-<имя файла>.
+export function invoiceObjectKey(supplyId: string, fileName: string): string {
+  return `invoices/${supplyId}/${randomUUID()}-${safeFileName(fileName)}`;
+}
+
+/// Ключ ТН/УПД поставки: delivery-receipts/<id поставки>/<uuid>-<имя файла>.
+export function deliveryReceiptObjectKey(
+  supplyId: string,
+  fileName: string,
+): string {
+  return `delivery-receipts/${supplyId}/${randomUUID()}-${safeFileName(fileName)}`;
+}
+
+function safeFileName(fileName: string): string {
+  return fileName.replace(/[/\\]/g, '_').replace(/\s+/g, '_').slice(-100);
 }

@@ -1,15 +1,21 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 
 import {
+  deleteDeliveryReceipt,
+  deleteSupplyInvoice,
   updatePurchaseQuantity,
   updateSupplyStatus,
+  uploadDeliveryReceipt,
+  uploadSupplyInvoice,
 } from '@/app/procurement/actions';
 import { Button } from '@/components/ui/button';
 import type { SupplyStatus } from '@/generated/prisma/enums';
+import { acceptedFiles, formatSize, MAX_FILE_SIZE } from '@/lib/contract-files';
 import { cancellableSupplyStatuses } from '@/lib/supply-cancel';
-import { Check, Pencil } from 'lucide-react';
+import type { ActionResult } from '@/lib/types';
+import { Check, Pencil, Trash2 } from 'lucide-react';
 
 import { CancelSupplyDialog } from './CancelSupplyDialog';
 
@@ -20,6 +26,12 @@ export type SupplyDisplayGroup = {
   supplier: string;
   status: SupplyStatus;
   statusLabel: string;
+  /// Счёт поставки; скачивается через /api/supplies/invoices/<id>. null —
+  /// счёт ещё не загружен.
+  invoice: { id: string; fileName: string } | null;
+  /// ТН/УПД поставки; скачиваются через /api/supplies/delivery-receipts/<id>.
+  /// Их может быть несколько.
+  deliveryReceipts: { id: string; fileName: string }[];
   rows: {
     key: string;
     /// Позиция закупки, если строка состоит ровно из одной: её кол-во можно
@@ -136,6 +148,161 @@ function QuantityInput({
   );
 }
 
+/// Поле загрузки файлов: файл можно перетащить или выбрать кликом. Каждый файл
+/// уходит на сервер отдельным запросом и сразу — потолок тела запроса общий на
+/// все файлы. После успеха файл появляется в ячейке через refresh.
+function FileDrop({
+  ariaLabel,
+  hint,
+  accept,
+  multiple = false,
+  onUpload,
+}: {
+  ariaLabel: string;
+  /// Подпись в покое.
+  hint: string;
+  /// Фильтр окна выбора файла; без него — любые файлы.
+  accept?: string;
+  multiple?: boolean;
+  onUpload: (formData: FormData) => Promise<ActionResult>;
+}) {
+  const [over, setOver] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function upload(list: FileList | null) {
+    const files = Array.from(list ?? []).slice(0, multiple ? undefined : 1);
+
+    if (files.length === 0 || isPending) return;
+
+    /// Больше bodySizeLimit сервер оборвал бы без внятного текста, поэтому
+    /// размер проверяется до отправки — как в диалоге договора.
+    if (files.some((file) => file.size > MAX_FILE_SIZE)) {
+      setError(`Больше ${formatSize(MAX_FILE_SIZE)}`);
+      return;
+    }
+
+    startTransition(async () => {
+      for (const file of files) {
+        const formData = new FormData();
+
+        formData.append('file', file);
+
+        const result = await onUpload(formData);
+
+        if (!result.ok) {
+          setError(`${file.name}: ${result.error}`);
+          return;
+        }
+      }
+
+      setError(null);
+    });
+  }
+
+  return (
+    <div>
+      <div
+        role='button'
+        tabIndex={0}
+        aria-label={ariaLabel}
+        onClick={() => inputRef.current?.click()}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setOver(false);
+          upload(event.dataTransfer.files);
+        }}
+        className={`cursor-pointer rounded border border-dashed px-2 py-1.5 text-center text-xs ${
+          over
+            ? 'border-blue-400 bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300'
+            : 'border-neutral-300 text-neutral-500 hover:border-neutral-400 dark:border-neutral-700'
+        } ${isPending ? 'pointer-events-none opacity-60' : ''}`}
+      >
+        {isPending ? 'Загрузка…' : hint}
+      </div>
+      <input
+        ref={inputRef}
+        type='file'
+        accept={accept}
+        multiple={multiple}
+        className='hidden'
+        onChange={(event) => {
+          upload(event.target.files);
+          /// Сброс, чтобы повторный выбор того же файла снова вызвал onChange.
+          event.target.value = '';
+        }}
+      />
+      {error && <p className='mt-1 text-xs text-red-600'>{error}</p>}
+    </div>
+  );
+}
+
+/// Файл в ячейке (счёт или ТН/УПД): ссылка на скачивание, а в режиме правки —
+/// корзина рядом. Удаление сразу, с подтверждением: файл лежит отдельно от
+/// остальных правок таблицы, и «Готово» его всё равно не вернуло бы.
+function FileLink({
+  href,
+  fileName,
+  editing,
+  onDelete,
+}: {
+  href: string;
+  fileName: string;
+  editing: boolean;
+  onDelete: () => Promise<ActionResult>;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function remove() {
+    if (!window.confirm(`Удалить файл «${fileName}»?`)) return;
+
+    startTransition(async () => {
+      const result = await onDelete();
+
+      setError(result.ok ? null : result.error);
+    });
+  }
+
+  return (
+    <div>
+      <div className='flex items-start gap-1'>
+        <a
+          href={href}
+          className='min-w-0 flex-1 break-all text-blue-600 hover:underline dark:text-blue-400'
+        >
+          {fileName}
+        </a>
+        {editing && (
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={`Удалить ${fileName}`}
+            disabled={isPending}
+            onClick={remove}
+          >
+            <Trash2 />
+          </Button>
+        )}
+      </div>
+      {error && <p className='text-xs text-red-600'>{error}</p>}
+    </div>
+  );
+}
+
 /// Таблица поставок. «Редактировать» включает режим, где статус каждой
 /// поставки выбирается из списка, а кол-во позиции вводится в поле; всё
 /// сохраняется сразу.
@@ -204,6 +371,8 @@ export function SuppliesTable({
             <th className='w-24 px-2 py-1 text-center font-medium'>Ед. изм.</th>
             <th className='px-2 py-1 text-left font-medium'>Категория</th>
             <th className='px-2 py-1 text-left font-medium'>Поставщик</th>
+            <th className='w-48 px-2 py-1 text-left font-medium'>Счет</th>
+            <th className='w-48 px-2 py-1 text-left font-medium'>ТН/УПД</th>
             {/* Ширина под самый длинный статус, чтобы таблица не прыгала, когда
                 «Редактировать» заменяет подпись списком. */}
             <th className='w-64 px-2 py-1 text-left font-medium'>
@@ -213,7 +382,18 @@ export function SuppliesTable({
         </thead>
         <tbody>
           {groups.map(
-            ({ supplyId, supplier, status, statusLabel, rows }, group) => {
+            (
+              {
+                supplyId,
+                supplier,
+                status,
+                statusLabel,
+                invoice,
+                deliveryReceipts,
+                rows,
+              },
+              group,
+            ) => {
               /// Нумерация сквозная по всей таблице, а не по поставке.
               const offset = groups
                 .slice(0, group)
@@ -265,6 +445,67 @@ export function SuppliesTable({
                         }
                       >
                         {supplier}
+                      </td>
+                      <td
+                        rowSpan={rows.length}
+                        className='w-48 border-l border-neutral-200 px-2 py-1 align-middle dark:border-neutral-800'
+                      >
+                        {invoice && (
+                          <FileLink
+                            href={`/api/supplies/invoices/${invoice.id}`}
+                            fileName={invoice.fileName}
+                            editing={editing && canEdit}
+                            onDelete={() => deleteSupplyInvoice(invoice.id)}
+                          />
+                        )}
+                        {editing && canEdit ? (
+                          <div className={invoice ? 'mt-1' : ''}>
+                            <FileDrop
+                              ariaLabel='Загрузить счёт'
+                              hint={
+                                invoice
+                                  ? 'Заменить: перетащите файл или нажмите'
+                                  : 'Перетащите файл или нажмите'
+                              }
+                              accept={acceptedFiles}
+                              onUpload={(formData) =>
+                                uploadSupplyInvoice(supplyId, formData)
+                              }
+                            />
+                          </div>
+                        ) : (
+                          !invoice && '—'
+                        )}
+                      </td>
+                      <td
+                        rowSpan={rows.length}
+                        className='w-48 border-l border-neutral-200 px-2 py-1 align-middle dark:border-neutral-800'
+                      >
+                        {deliveryReceipts.map((receipt) => (
+                          <FileLink
+                            key={receipt.id}
+                            href={`/api/supplies/delivery-receipts/${receipt.id}`}
+                            fileName={receipt.fileName}
+                            editing={editing && canEdit}
+                            onDelete={() => deleteDeliveryReceipt(receipt.id)}
+                          />
+                        ))}
+                        {editing && canEdit ? (
+                          <div
+                            className={deliveryReceipts.length ? 'mt-1' : ''}
+                          >
+                            <FileDrop
+                              ariaLabel='Загрузить ТН/УПД'
+                              hint='Перетащите файлы или нажмите'
+                              multiple
+                              onUpload={(formData) =>
+                                uploadDeliveryReceipt(supplyId, formData)
+                              }
+                            />
+                          </div>
+                        ) : (
+                          deliveryReceipts.length === 0 && '—'
+                        )}
                       </td>
                       <td
                         rowSpan={rows.length}
