@@ -38,6 +38,10 @@ export type SupplyGroup = {
   /// Счёт поставки — файл в MinIO, отдаётся через
   /// src/app/api/supplies/invoices/[id]/route.ts. null — счёт ещё не загружен.
   invoice: { id: string; fileName: string } | null;
+  /// ТН/УПД поставки — файлы в MinIO, отдаются через
+  /// src/app/api/supplies/delivery-receipts/[id]/route.ts. Их может быть
+  /// несколько; по порядку загрузки.
+  deliveryReceipts: { id: string; fileName: string }[];
   rows: SupplyRow[];
 };
 
@@ -106,6 +110,10 @@ export async function getProcurementSupplies(
           status: true,
           supplier: { select: { name: true } },
           invoice: { select: { id: true, fileName: true } },
+          deliveryReceipts: {
+            select: { id: true, fileName: true },
+            orderBy: { createdAt: 'asc' },
+          },
         },
       },
     },
@@ -116,6 +124,7 @@ export async function getProcurementSupplies(
       supplier: string;
       status: SupplyStatus;
       invoice: { id: string; fileName: string } | null;
+      deliveryReceipts: { id: string; fileName: string }[];
       rows: SupplyRow[];
     }
   >();
@@ -127,6 +136,7 @@ export async function getProcurementSupplies(
       supplier: item.supply.supplier.name,
       status: item.supply.status,
       invoice: item.supply.invoice,
+      deliveryReceipts: item.supply.deliveryReceipts,
       rows: [],
     };
 
@@ -142,13 +152,16 @@ export async function getProcurementSupplies(
   }
 
   return [...bySupply.entries()]
-    .map(([supplyId, { supplier, status, invoice, rows }]) => ({
-      supplyId,
-      supplier,
-      status,
-      invoice,
-      rows: mergeRows(rows),
-    }))
+    .map(
+      ([supplyId, { supplier, status, invoice, deliveryReceipts, rows }]) => ({
+        supplyId,
+        supplier,
+        status,
+        invoice,
+        deliveryReceipts,
+        rows: mergeRows(rows),
+      }),
+    )
     .sort(
       (a, b) =>
         collator.compare(a.supplier, b.supplier) ||

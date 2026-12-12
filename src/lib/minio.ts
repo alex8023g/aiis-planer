@@ -59,6 +59,14 @@ export function invoiceObjectKey(supplyId: string, fileName: string): string {
   return `invoices/${supplyId}/${randomUUID()}-${safeFileName(fileName)}`;
 }
 
+/// Ключ ТН/УПД поставки: delivery-receipts/<id поставки>/<uuid>-<имя файла>.
+export function deliveryReceiptObjectKey(
+  supplyId: string,
+  fileName: string,
+): string {
+  return `delivery-receipts/${supplyId}/${randomUUID()}-${safeFileName(fileName)}`;
+}
+
 function safeFileName(fileName: string): string {
   return fileName.replace(/[/\\]/g, '_').replace(/\s+/g, '_').slice(-100);
 }
