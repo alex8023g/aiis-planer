@@ -35,6 +35,9 @@ export type SupplyGroup = {
   supplyId: string;
   supplier: string;
   status: SupplyStatus;
+  /// Счёт поставки — файл в MinIO, отдаётся через
+  /// src/app/api/supplies/invoices/[id]/route.ts. null — счёт ещё не загружен.
+  invoice: { id: string; fileName: string } | null;
   rows: SupplyRow[];
 };
 
@@ -102,13 +105,19 @@ export async function getProcurementSupplies(
           id: true,
           status: true,
           supplier: { select: { name: true } },
+          invoice: { select: { id: true, fileName: true } },
         },
       },
     },
   });
   const bySupply = new Map<
     string,
-    { supplier: string; status: SupplyStatus; rows: SupplyRow[] }
+    {
+      supplier: string;
+      status: SupplyStatus;
+      invoice: { id: string; fileName: string } | null;
+      rows: SupplyRow[];
+    }
   >();
 
   for (const item of items) {
@@ -117,6 +126,7 @@ export async function getProcurementSupplies(
     const group = bySupply.get(item.supply.id) ?? {
       supplier: item.supply.supplier.name,
       status: item.supply.status,
+      invoice: item.supply.invoice,
       rows: [],
     };
 
@@ -132,10 +142,11 @@ export async function getProcurementSupplies(
   }
 
   return [...bySupply.entries()]
-    .map(([supplyId, { supplier, status, rows }]) => ({
+    .map(([supplyId, { supplier, status, invoice, rows }]) => ({
       supplyId,
       supplier,
       status,
+      invoice,
       rows: mergeRows(rows),
     }))
     .sort(

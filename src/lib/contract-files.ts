@@ -19,6 +19,26 @@ export type ContractFileItem = {
 /// проверяет размер ещё до отправки.
 export const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
+/// Что кладут в договорную папку и в счета поставок: скан, счёт, акт. Список
+/// закрытый — бакет отдаётся тем же приложением, и превращать его в
+/// файлопомойку незачем.
+export const allowedFileTypes = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/heic',
+  'image/tiff',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]);
+
+/// Фильтр для окна выбора файла — лишь подсказка, настоящая проверка типов
+/// по allowedFileTypes — на сервере.
+export const acceptedFiles =
+  '.pdf,.jpg,.jpeg,.png,.heic,.tif,.tiff,.doc,.docx,.xls,.xlsx';
+
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} Б`;
 

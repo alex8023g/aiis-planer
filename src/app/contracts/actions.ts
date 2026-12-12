@@ -9,7 +9,7 @@ import {
   MANUAL_SHEET,
   REGISTRY_YEAR,
 } from '@/lib/contract-sources';
-import { MAX_FILE_SIZE } from '@/lib/contract-files';
+import { allowedFileTypes, MAX_FILE_SIZE } from '@/lib/contract-files';
 import { BUCKET, ensureBucket, minio, objectKey } from '@/lib/minio';
 import { prisma } from '@/lib/prisma';
 import { canEdit, requireUser } from '@/lib/session';
@@ -223,20 +223,6 @@ export async function createContract(
   return { ok: true, id: contract.id };
 }
 
-/// Что кладут в договорную папку: скан, счёт, акт. Список закрытый — бакет
-/// отдаётся тем же приложением, и превращать его в файлопомойку незачем.
-const allowedTypes = new Set([
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/heic',
-  'image/tiff',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-]);
-
 export async function uploadContractFile(
   contractId: string,
   formData: FormData,
@@ -257,7 +243,7 @@ export async function uploadContractFile(
     return { ok: false, error: 'Файл больше 25 МБ' };
   }
 
-  if (!allowedTypes.has(file.type)) {
+  if (!allowedFileTypes.has(file.type)) {
     return { ok: false, error: `Недопустимый тип файла: ${file.type || '—'}` };
   }
 

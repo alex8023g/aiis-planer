@@ -51,7 +51,14 @@ export async function ensureBucket(): Promise<void> {
 /// оставляем для читаемости при разборе бакета глазами, но чистим от всего, что
 /// ломает путь. Настоящее имя для скачивания хранится в базе.
 export function objectKey(contractId: string, fileName: string): string {
-  const safe = fileName.replace(/[/\\]/g, '_').replace(/\s+/g, '_').slice(-100);
+  return `contracts/${contractId}/${randomUUID()}-${safeFileName(fileName)}`;
+}
 
-  return `contracts/${contractId}/${randomUUID()}-${safe}`;
+/// Ключ счёта поставки: invoices/<id поставки>/<uuid>-<имя файла>.
+export function invoiceObjectKey(supplyId: string, fileName: string): string {
+  return `invoices/${supplyId}/${randomUUID()}-${safeFileName(fileName)}`;
+}
+
+function safeFileName(fileName: string): string {
+  return fileName.replace(/[/\\]/g, '_').replace(/\s+/g, '_').slice(-100);
 }
