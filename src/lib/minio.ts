@@ -14,7 +14,7 @@ if (!endPoint || !accessKey || !secretKey) {
 
 /// Бакет — в переменной, а не константой в коде: на проде он может называться
 /// иначе, а заводить ради этого отдельную сборку незачем.
-export const BUCKET = process.env.MINIO_BUCKET || 'contracts';
+export const BUCKET = process.env.MINIO_BUCKET || 'epr';
 
 const createMinioClient = () =>
   new Client({
