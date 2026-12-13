@@ -30,6 +30,7 @@ const pageTitles = {
   modemsimcard: 'Модемы и SIM',
   sidictionaryats: 'Справочник СИ АТС',
   equipmentcatalog: 'Справочник оборудования',
+  deepseek: 'DeepSeek',
 } as const;
 
 /// Шапка приложения. Липкая: список проектов длинный, а меню пользователя
