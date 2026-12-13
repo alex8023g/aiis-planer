@@ -63,6 +63,10 @@ const previewableTypes = new Set([
   'image/png',
 ]);
 
+export function isPreviewable(contentType: string) {
+  return previewableTypes.has(contentType);
+}
+
 /// Куда ведёт клик по имени: PDF и картинки браузер показывает сам, .docx
 /// рисует страница просмотра, остальное — null, то есть просто скачать.
 export function openHref(file: { id: string; contentType: string }) {

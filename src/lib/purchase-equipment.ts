@@ -37,7 +37,7 @@ export type SupplyGroup = {
   status: SupplyStatus;
   /// Счёт поставки — файл в MinIO, отдаётся через
   /// src/app/api/supplies/invoices/[id]/route.ts. null — счёт ещё не загружен.
-  invoice: { id: string; fileName: string } | null;
+  invoice: { id: string; fileName: string; contentType: string } | null;
   /// ТН/УПД поставки — файлы в MinIO, отдаются через
   /// src/app/api/supplies/delivery-receipts/[id]/route.ts. Их может быть
   /// несколько; по порядку загрузки.
@@ -109,7 +109,7 @@ export async function getProcurementSupplies(
           id: true,
           status: true,
           supplier: { select: { name: true } },
-          invoice: { select: { id: true, fileName: true } },
+          invoice: { select: { id: true, fileName: true, contentType: true } },
           deliveryReceipts: {
             select: { id: true, fileName: true },
             orderBy: { createdAt: 'asc' },
@@ -123,7 +123,7 @@ export async function getProcurementSupplies(
     {
       supplier: string;
       status: SupplyStatus;
-      invoice: { id: string; fileName: string } | null;
+      invoice: { id: string; fileName: string; contentType: string } | null;
       deliveryReceipts: { id: string; fileName: string }[];
       rows: SupplyRow[];
     }

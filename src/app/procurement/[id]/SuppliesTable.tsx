@@ -12,7 +12,12 @@ import {
 } from '@/app/procurement/actions';
 import { Button } from '@/components/ui/button';
 import type { SupplyStatus } from '@/generated/prisma/enums';
-import { acceptedFiles, formatSize, MAX_FILE_SIZE } from '@/lib/contract-files';
+import {
+  acceptedFiles,
+  formatSize,
+  isPreviewable,
+  MAX_FILE_SIZE,
+} from '@/lib/contract-files';
 import { cancellableSupplyStatuses } from '@/lib/supply-cancel';
 import type { ActionResult } from '@/lib/types';
 import { Check, Pencil, Trash2 } from 'lucide-react';
@@ -26,9 +31,9 @@ export type SupplyDisplayGroup = {
   supplier: string;
   status: SupplyStatus;
   statusLabel: string;
-  /// Счёт поставки; скачивается через /api/supplies/invoices/<id>. null —
+  /// Счёт поставки; отдаётся через /api/supplies/invoices/<id>. null —
   /// счёт ещё не загружен.
-  invoice: { id: string; fileName: string } | null;
+  invoice: { id: string; fileName: string; contentType: string } | null;
   /// ТН/УПД поставки; скачиваются через /api/supplies/delivery-receipts/<id>.
   /// Их может быть несколько.
   deliveryReceipts: { id: string; fileName: string }[];
@@ -249,16 +254,18 @@ function FileDrop({
   );
 }
 
-/// Файл в ячейке (счёт или ТН/УПД): ссылка на скачивание, а в режиме правки —
-/// корзина рядом. Удаление сразу, с подтверждением: файл лежит отдельно от
+/// Файл в ячейке (счёт или ТН/УПД): ссылка на файл (newTab — открыть во
+/// вкладке, а не скачать), а в режиме правки — корзина рядом. Удаление сразу, с подтверждением: файл лежит отдельно от
 /// остальных правок таблицы, и «Готово» его всё равно не вернуло бы.
 function FileLink({
   href,
+  newTab = false,
   fileName,
   editing,
   onDelete,
 }: {
   href: string;
+  newTab?: boolean;
   fileName: string;
   editing: boolean;
   onDelete: () => Promise<ActionResult>;
@@ -281,6 +288,7 @@ function FileLink({
       <div className='flex items-start gap-1'>
         <a
           href={href}
+          {...(newTab && { target: '_blank', rel: 'noopener noreferrer' })}
           className='min-w-0 flex-1 break-all text-blue-600 hover:underline dark:text-blue-400'
         >
           {fileName}
@@ -452,7 +460,12 @@ export function SuppliesTable({
                       >
                         {invoice && (
                           <FileLink
-                            href={`/api/supplies/invoices/${invoice.id}`}
+                            href={
+                              isPreviewable(invoice.contentType)
+                                ? `/api/supplies/invoices/${invoice.id}?inline=1`
+                                : `/api/supplies/invoices/${invoice.id}`
+                            }
+                            newTab={isPreviewable(invoice.contentType)}
                             fileName={invoice.fileName}
                             editing={editing && canEdit}
                             onDelete={() => deleteSupplyInvoice(invoice.id)}
