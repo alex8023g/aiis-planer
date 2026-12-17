@@ -1,9 +1,9 @@
 'use client';
 
-import { EllipsisVertical, Trash2 } from 'lucide-react';
+import { EllipsisVertical, Link, Trash2 } from 'lucide-react';
 import { useState, useTransition } from 'react';
 
-import { changeUserRole, deleteUser } from '@/app/users/actions';
+import { changeUserRole, deleteUser, getLoginLink } from '@/app/users/actions';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { copyText } from '@/lib/clipboard';
 import { roleLabels, UserRole } from '@/lib/types';
 import type { UserListItem } from '@/lib/users';
 
@@ -23,14 +24,30 @@ import type { UserListItem } from '@/lib/users';
 export function UserRowMenu({ user }: { user: UserListItem }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   function handleRoleChange(next: string) {
     if (next === user.role) return;
 
     setError(null);
+    setNotice(null);
     startTransition(async () => {
       const result = await changeUserRole(user.id, next as UserRole);
       if (!result.ok) setError(result.error);
+    });
+  }
+
+  function handleCopyLink() {
+    setError(null);
+    setNotice(null);
+    startTransition(async () => {
+      const result = await getLoginLink(user.id);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      await copyText(result.url);
+      setNotice('Ссылка для входа скопирована');
     });
   }
 
@@ -46,6 +63,7 @@ export function UserRowMenu({ user }: { user: UserListItem }) {
     }
 
     setError(null);
+    setNotice(null);
     startTransition(async () => {
       const result = await deleteUser(user.id);
       if (!result.ok) setError(result.error);
@@ -55,6 +73,11 @@ export function UserRowMenu({ user }: { user: UserListItem }) {
   return (
     <div className='flex items-center justify-end gap-2'>
       {error && <span className='text-xs text-destructive'>{error}</span>}
+      {notice && (
+        <span className='text-xs text-neutral-500 dark:text-neutral-400'>
+          {notice}
+        </span>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -83,6 +106,10 @@ export function UserRowMenu({ user }: { user: UserListItem }) {
             ))}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={handleCopyLink}>
+            <Link />
+            Скопировать ссылку для входа
+          </DropdownMenuItem>
           <DropdownMenuItem variant='destructive' onClick={handleDelete}>
             <Trash2 />
             Удалить

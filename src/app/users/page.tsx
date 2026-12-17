@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import { redirect } from 'next/navigation';
 
 import { Header } from '@/components/Header';
+import { InviteUserDialog } from '@/components/InviteUserDialog';
 import { UserRowMenu } from '@/components/UserRowMenu';
 import { requireUser } from '@/lib/session';
 import { roleLabels, UserRole } from '@/lib/types';
@@ -22,9 +23,12 @@ export default async function UsersPage() {
     <div className='min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100'>
       <Header user={user} current='users' />
       <main className='mx-auto p-6 sm:p-10'>
-        <p className='mb-4 text-sm text-neutral-500 dark:text-neutral-400'>
-          Пользователей: {users.length}
-        </p>
+        <div className='mb-4 flex items-center justify-between gap-4'>
+          <p className='text-sm text-neutral-500 dark:text-neutral-400'>
+            Пользователей: {users.length}
+          </p>
+          <InviteUserDialog />
+        </div>
 
         <div className='overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900'>
           <table className='w-full text-left text-sm'>
@@ -32,7 +36,7 @@ export default async function UsersPage() {
               <tr className='border-b border-neutral-200 dark:border-neutral-800'>
                 <th className='px-4 py-3 font-medium'>Пользователь</th>
                 <th className='px-4 py-3 font-medium'>Роль</th>
-                <th className='px-4 py-3 font-medium'>Первый вход</th>
+                <th className='px-4 py-3 font-medium'>Добавлен</th>
                 <th className='px-4 py-3'>
                   <span className='sr-only'>Действия</span>
                 </th>
