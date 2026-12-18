@@ -15,6 +15,7 @@ export default async function WarehousePage() {
       id: true,
       sourceNo: true,
       name: true,
+      model: true,
       fullName: true,
       category: true,
       quantityRaw: true,

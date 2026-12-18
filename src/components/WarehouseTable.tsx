@@ -8,6 +8,7 @@ export type WarehouseRow = {
   id: string;
   sourceNo: number;
   name: string;
+  model: string | null;
   fullName: string;
   category: string;
   quantityRaw: string;
@@ -59,6 +60,7 @@ export function WarehouseTable({ items }: { items: WarehouseRow[] }) {
                     onChange={setNames}
                   />
                 </th>
+                <th className='px-2 py-1 text-left font-medium'>Модель</th>
                 <th className='px-2 py-1 text-left font-medium'>
                   Полное наименование
                 </th>
@@ -86,6 +88,7 @@ export function WarehouseTable({ items }: { items: WarehouseRow[] }) {
                 >
                   <td className='px-2 py-1 text-center'>{item.sourceNo}</td>
                   <td className='px-2 py-1'>{item.name}</td>
+                  <td className='px-2 py-1'>{item.model ?? '—'}</td>
                   <td className='px-2 py-1'>{item.fullName}</td>
                   <td className='px-2 py-1'>{item.category}</td>
                   <td className='px-2 py-1 text-center'>{item.quantityRaw}</td>

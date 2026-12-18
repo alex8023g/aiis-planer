@@ -9,6 +9,7 @@ const DEFAULT_CATEGORY = 'Прочее';
 type Row = {
   sourceNo: number;
   name: string;
+  model: string | null;
   fullName: string;
   category: string;
   quantityRaw: string;
@@ -57,8 +58,8 @@ export function parseQuantity(raw: string): Parsed {
 /// что уже есть (по № в книге), не трогает — правки в базе не затираются.
 /// Исключения: категория — строкам, оставшимся с «Прочее» от миграции, сид
 /// проставляет её из книги; наименование — строкам, у которых оно всё ещё
-/// равно полному (так было до краткого), сид ставит краткое. Возвращает,
-/// сколько строк добавлено.
+/// равно полному (так было до краткого), сид ставит краткое; модель —
+/// строкам, у которых её ещё нет. Возвращает, сколько строк добавлено.
 export async function seedWarehouse(prisma: PrismaClient): Promise<number> {
   const rows = warehouse as Row[];
 
@@ -66,6 +67,7 @@ export async function seedWarehouse(prisma: PrismaClient): Promise<number> {
     data: rows.map((row) => ({
       sourceNo: row.sourceNo,
       name: row.name,
+      model: row.model,
       fullName: row.fullName,
       category: row.category,
       quantityRaw: row.quantityRaw,
@@ -73,6 +75,15 @@ export async function seedWarehouse(prisma: PrismaClient): Promise<number> {
     })),
     skipDuplicates: true,
   });
+
+  for (const row of rows) {
+    if (row.model === null) continue;
+
+    await prisma.warehouseItem.updateMany({
+      where: { sourceNo: row.sourceNo, model: null },
+      data: { model: row.model },
+    });
+  }
 
   for (const row of rows) {
     if (row.name === row.fullName) continue;
