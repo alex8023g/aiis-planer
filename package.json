@@ -16,6 +16,7 @@
     "db:seed": "prisma db seed",
     "db:seed:pemz": "tsx prisma/seeds/seed-pemz.ts",
     "db:seed:equipment": "tsx prisma/seeds/seed-equipment.ts",
+    "db:seed:warehouse": "tsx prisma/seeds/seed-warehouse.ts",
     "db:studio": "prisma studio",
     "minio:migrate-bucket": "tsx --env-file=.env scripts/migrate-minio-bucket.ts"
   },

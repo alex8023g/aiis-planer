@@ -7,6 +7,7 @@ import type { StageKind, SubtaskKey } from '../../src/generated/prisma/enums';
 import { parseEmailList } from '../../src/lib/emails';
 import { seedEquipment, seedKits } from './seed-equipment';
 import { seedTis } from './seed-ti';
+import { seedWarehouse } from './seed-warehouse';
 import {
   TaskStatus,
   UserRole,
@@ -346,6 +347,10 @@ async function main() {
   const tis = await seedTis(prisma, 'mlz');
 
   console.log(`seeded ${tis} ТИ from survey-data.ts into project mlz`);
+
+  const warehouseItems = await seedWarehouse(prisma);
+
+  console.log(`seeded ${warehouseItems} warehouse items`);
 }
 
 main()
