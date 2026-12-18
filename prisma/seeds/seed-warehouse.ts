@@ -9,6 +9,7 @@ const DEFAULT_CATEGORY = 'Прочее';
 type Row = {
   sourceNo: number;
   name: string;
+  fullName: string;
   category: string;
   quantityRaw: string;
 };
@@ -54,8 +55,10 @@ export function parseQuantity(raw: string): Parsed {
 /// Остатки склада ЭПР из инвентаризации
 /// (docs/excel_examples/Инвентаризация склада ЭПР 2026.12.11.xlsx). Строки,
 /// что уже есть (по № в книге), не трогает — правки в базе не затираются.
-/// Исключение — категория: строкам, оставшимся с «Прочее» от миграции,
-/// сид проставляет категорию из книги. Возвращает, сколько строк добавлено.
+/// Исключения: категория — строкам, оставшимся с «Прочее» от миграции, сид
+/// проставляет её из книги; наименование — строкам, у которых оно всё ещё
+/// равно полному (так было до краткого), сид ставит краткое. Возвращает,
+/// сколько строк добавлено.
 export async function seedWarehouse(prisma: PrismaClient): Promise<number> {
   const rows = warehouse as Row[];
 
@@ -63,12 +66,22 @@ export async function seedWarehouse(prisma: PrismaClient): Promise<number> {
     data: rows.map((row) => ({
       sourceNo: row.sourceNo,
       name: row.name,
+      fullName: row.fullName,
       category: row.category,
       quantityRaw: row.quantityRaw,
       ...parseQuantity(row.quantityRaw),
     })),
     skipDuplicates: true,
   });
+
+  for (const row of rows) {
+    if (row.name === row.fullName) continue;
+
+    await prisma.warehouseItem.updateMany({
+      where: { sourceNo: row.sourceNo, name: row.fullName },
+      data: { name: row.name },
+    });
+  }
 
   const byCategory = Map.groupBy(rows, (row) => row.category);
 
