@@ -283,7 +283,12 @@ export default async function ContractsPage({
                     }
                   >
                     <td className='px-4 py-3 align-top'>
-                      <div className='font-medium'>{row.number}</div>
+                      <Link
+                        href={`/contracts/${row.id}`}
+                        className='font-medium underline-offset-2 hover:underline'
+                      >
+                        {row.number}
+                      </Link>
                       <div className='text-xs whitespace-nowrap text-neutral-500 dark:text-neutral-400'>
                         {date(row.signedAt)} ·{' '}
                         {contractSourceLabels[row.source]}

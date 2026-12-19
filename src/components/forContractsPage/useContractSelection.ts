@@ -60,9 +60,6 @@ export function useContractSelection() {
   return {
     selectedId,
     editing,
-    select: (id: string | null) => update({ contract: id, edit: null }),
-    toggle: (id: string) =>
-      update({ contract: selectedId === id ? null : id, edit: null }),
     openEdit: (id: string) => update({ contract: id, edit: '1' }),
     closeEdit: () => update({ edit: null }),
   };

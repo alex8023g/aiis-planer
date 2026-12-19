@@ -1,56 +1,40 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import {
   createContext,
-  startTransition,
   useContext,
-  useOptimistic,
-  useState,
   type MouseEvent,
   type ReactNode,
 } from 'react';
 
 import { useContractSelection } from '@/components/forContractsPage/useContractSelection';
 
-const SelectionContext = createContext<{
-  selectedId: string | null;
-  toggle: (id: string) => void;
-}>({ selectedId: null, toggle: () => {} });
+const SelectionContext = createContext<string | null>(null);
 
-/// Выбор строки хранится в адресе (?contract=<id>, см. useContractSelection).
-/// Но Next доносит replaceState до useSearchParams в startTransition — низкий
-/// приоритет, и подсветка из адреса запаздывала бы за кликом. useOptimistic
-/// показывает новый выбор сразу, в рендере самого клика, а когда переход
-/// роутера завершится, его сменит настоящее значение из адреса — тот же id.
+/// Подсвеченная строка — договор из адреса (?contract=<id>, см.
+/// useContractSelection). Кликом её не выбрать: клик открывает договор, а
+/// ?contract= ставит его страница, когда по «← Договоры» возвращаются к
+/// списку, — так видно, откуда пришли, и «Редактировать» над таблицей
+/// относится к этой строке.
 export function SelectableTableBody({ children }: { children: ReactNode }) {
-  const { selectedId, select } = useContractSelection();
-  const [optimisticId, setOptimisticId] = useOptimistic(selectedId);
-
-  function toggle(id: string) {
-    const next = optimisticId === id ? null : id;
-
-    /// Переход роутера, который запускает replaceState внутри select,
-    /// вливается в этот: оптимистичное значение держится, пока он не закончится.
-    startTransition(() => {
-      setOptimisticId(next);
-      select(next);
-    });
-  }
+  const { selectedId } = useContractSelection();
 
   return (
-    <SelectionContext.Provider value={{ selectedId: optimisticId, toggle }}>
+    <SelectionContext.Provider value={selectedId}>
       <tbody>{children}</tbody>
     </SelectionContext.Provider>
   );
 }
 
-/// Клик по ссылке, кнопке или «Этапам» — это действие, а не выбор строки.
+/// Клик по ссылке, кнопке или «Этапам» — это действие, а не переход к договору.
 const interactive = 'a, button, summary, input, textarea, [role=menuitem]';
 
-/// Строка таблицы, которую выделяет клик; работает внутри SelectableTableBody.
-/// Ячейки рендерит сервер и передаёт сюда children: клиентским нужен только
-/// <tr>. Несколько строк с одним rowId подсвечиваются вместе — так договор и
-/// его строка этапов выглядят одним блоком.
+/// Строка таблицы, клик по которой открывает страницу договора; работает
+/// внутри SelectableTableBody. Ячейки рендерит сервер и передаёт сюда
+/// children: клиентским нужен только <tr>. Несколько строк с одним rowId
+/// подсвечиваются вместе — так договор и его строка этапов выглядят одним
+/// блоком.
 export function SelectableRow({
   rowId,
   className = '',
@@ -60,9 +44,8 @@ export function SelectableRow({
   className?: string;
   children: ReactNode;
 }) {
-  // const [isClicked, setIsClicked] = useState(false);
-  const { selectedId, toggle } = useContext(SelectionContext);
-  const selected = selectedId === rowId;
+  const selected = useContext(SelectionContext) === rowId;
+  const router = useRouter();
 
   function handleClick(event: MouseEvent<HTMLTableRowElement>) {
     const target = event.target as Element;
@@ -71,9 +54,18 @@ export function SelectableRow({
     /// дошёл бы сюда, хотя в DOM диалог вовсе не внутри строки.
     if (!event.currentTarget.contains(target)) return;
     if (target.closest(interactive)) return;
+    /// Выделяли текст мышью, чтобы скопировать, — это не клик по строке.
+    if (window.getSelection()?.toString()) return;
 
-    toggle(rowId);
-    // setIsClicked(true);
+    const href = `/contracts/${rowId}`;
+
+    /// <tr> не ссылка, поэтому Cmd/Ctrl+клик в новой вкладке повторяем сами.
+    if (event.metaKey || event.ctrlKey) {
+      window.open(href, '_blank', 'noopener');
+      return;
+    }
+
+    router.push(href);
   }
 
   return (
