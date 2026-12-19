@@ -67,14 +67,13 @@ export function isPreviewable(contentType: string) {
   return previewableTypes.has(contentType);
 }
 
-/// Куда ведёт клик по имени: PDF и картинки браузер показывает сам, .docx
-/// рисует страница просмотра, остальное — null, то есть просто скачать.
+/// Куда ведёт клик по имени: PDF, картинки и .docx открывает страница просмотра
+/// (один адрес для всех типов), остальное — null, то есть просто скачать.
 export function openHref(file: { id: string; contentType: string }) {
-  if (previewableTypes.has(file.contentType)) {
-    return `/api/contracts/files/${file.id}?inline=1`;
-  }
-
-  if (file.contentType === DOCX_TYPE) {
+  if (
+    previewableTypes.has(file.contentType) ||
+    file.contentType === DOCX_TYPE
+  ) {
     return `/contracts/files/${file.id}/preview`;
   }
 
