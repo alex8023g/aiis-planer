@@ -10,6 +10,8 @@ model AtsDictionaryImport {
   generatedAt DateTime
   fileName    String
   importedAt  DateTime @default(now())
+
+  @@map("ats_dictionary_import")
 }
 
 /// Meter type. The type has no ATS code of its own — modifications do — and
@@ -24,6 +26,7 @@ model AtsMeterType {
   modifications       AtsMeterModification[]
 
   @@index([grsiCode])
+  @@map("ats_meter_type")
 }
 
 model AtsMeterModification {
@@ -49,6 +52,7 @@ model AtsMeterModification {
 
   @@index([typeId])
   @@index([name])
+  @@map("ats_meter_modification")
 }
 
 /// Current transformer type — a GRSI entry. One GRSI number usually covers several
@@ -62,6 +66,7 @@ model AtsCurrentTransformerType {
   typeNames            AtsCurrentTransformerName[]
 
   @@index([grsiCode])
+  @@map("ats_current_transformer_type")
 }
 
 /// Current transformer type name (type-name), e.g. "ТЛО-10".
@@ -79,6 +84,7 @@ model AtsCurrentTransformerName {
 
   @@index([typeId])
   @@index([name])
+  @@map("ats_current_transformer_name")
 }
 
 /// Allowed parameter combination for a type name: accuracy class, primary and
@@ -100,6 +106,7 @@ model AtsCurrentTransformerRating {
   serialNumbers     String[]
 
   @@index([typeNameId])
+  @@map("ats_current_transformer_rating")
 }
 
 /// Voltage transformer type — a GRSI entry. One GRSI number usually covers several
@@ -113,6 +120,7 @@ model AtsVoltageTransformerType {
   typeNames            AtsVoltageTransformerName[]
 
   @@index([grsiCode])
+  @@map("ats_voltage_transformer_type")
 }
 
 /// Voltage transformer type name (type-name), e.g. "НАМИ-10".
@@ -130,6 +138,7 @@ model AtsVoltageTransformerName {
 
   @@index([typeId])
   @@index([name])
+  @@map("ats_voltage_transformer_name")
 }
 
 /// Allowed parameter combination for a type name: accuracy class, primary and
@@ -151,6 +160,7 @@ model AtsVoltageTransformerRating {
   serialNumbers     String[]
 
   @@index([typeNameId])
+  @@map("ats_voltage_transformer_rating")
 }
 
 model AtsUspdType {
@@ -161,6 +171,7 @@ model AtsUspdType {
   typeNames            AtsUspdName[]
 
   @@index([grsiCode])
+  @@map("ats_uspd_type")
 }
 
 model AtsUspdName {
@@ -175,4 +186,5 @@ model AtsUspdName {
 
   @@index([typeId])
   @@index([name])
+  @@map("ats_uspd_name")
 }

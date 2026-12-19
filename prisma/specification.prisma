@@ -11,6 +11,8 @@ model EquipmentCategory {
   kinds     EquipmentKind[]
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
+
+  @@map("equipment_category")
 }
 
 /// Вид оборудования: GPRS терминал, Антенна, Прибор учета. Справочник общий
@@ -37,6 +39,7 @@ model EquipmentKind {
   updatedAt     DateTime                @updatedAt
 
   @@index([categoryId])
+  @@map("equipment_kind")
 }
 
 /// Марка внутри вида: iRZ ATM42.B у GPRS терминала, ПСЧ-4ТМ.05МД.21 у прибора
@@ -59,6 +62,7 @@ model EquipmentModel {
   @@unique([kindId, name])
   /// Цель составного ключа позиции спецификации: (марка, её вид).
   @@unique([id, kindId])
+  @@map("equipment_model")
 }
 
 /// Типовой комплект оборудования: «Шкаф связи с актив. разветвителем».
@@ -72,6 +76,8 @@ model EquipmentKit {
   items     EquipmentKitItem[]
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
+
+  @@map("equipment_kit")
 }
 
 /// Позиция комплекта: вид, марка и кол-во — как у позиции спецификации.
@@ -96,6 +102,7 @@ model EquipmentKitItem {
   @@index([kitId])
   @@index([kindId])
   @@index([modelId])
+  @@map("equipment_kit_item")
 }
 
 /// Позиция спецификации: что и в каком количестве ставим. Висит на группе ТИ,
@@ -132,6 +139,7 @@ model SpecificationItem {
   @@index([groupId])
   @@index([kindId])
   @@index([modelId])
+  @@map("specification_item")
 }
 
 /// Позиция закупки оборудования: что и в каком количестве покупаем. Висит на
@@ -164,6 +172,7 @@ model PurchaseEquipmentItem {
   @@index([procurementId])
   @@index([kindId])
   @@index([modelId])
+  @@map("purchase_equipment_item")
 }
 
 /// Закупка: может относиться к нескольким проектам, у проекта может быть
@@ -178,6 +187,8 @@ model Procurement {
   supplies      Supply[]
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
+
+  @@map("procurement")
 }
 
 enum SupplyStatus {
@@ -200,6 +211,8 @@ model Supplier {
   supplies     Supply[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@map("supplier")
 }
 
 model Supply {
@@ -219,6 +232,7 @@ model Supply {
   updatedAt        DateTime                @updatedAt
 
   @@index([procurementId])
+  @@map("supply")
 }
 
 /// Счёт поставки в MinIO: в базе — метаданные, сам файл лежит в бакете
@@ -240,6 +254,8 @@ model SupplyInvoice {
   /// загрузок должна пережить это.
   uploadedBy  String?
   createdAt   DateTime @default(now())
+
+  @@map("supply_invoice")
 }
 
 /// ТН/УПД поставки (транспортная накладная или универсальный передаточный
@@ -265,4 +281,5 @@ model DeliveryReceipt {
   createdAt   DateTime @default(now())
 
   @@index([supplyId])
+  @@map("delivery_receipt")
 }

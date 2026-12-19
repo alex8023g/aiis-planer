@@ -78,6 +78,8 @@ model Project {
   procurements  Procurement[]
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
+
+  @@map("project")
 }
 
 /// Доступ к проекту. Хранится почта, а не связь с User, чтобы доступ можно было
@@ -92,6 +94,7 @@ model ProjectMember {
 
   @@unique([projectId, email])
   @@index([email])
+  @@map("project_member")
 }
 
 /// Этап проекта. Отсутствие строки = этап не входит в проект (null в Stages).
@@ -112,6 +115,7 @@ model Stage {
 
   @@unique([projectId, kind])
   @@index([startAfterStageId])
+  @@map("stage")
 }
 
 /// Подзадача этапа. status = null — подзадача неприменима к проекту.
@@ -125,6 +129,7 @@ model Subtask {
   position Int
 
   @@unique([stageId, key])
+  @@map("subtask")
 }
 
 model IsDayOff {

@@ -117,6 +117,7 @@ model Ti {
 
   @@index([projectId])
   @@index([groupId])
+  @@map("ti")
 }
 
 /// Группа ТИ, которые делят УСПД, модем, тех. решение, текст опроса и
@@ -143,6 +144,7 @@ model TiGroup {
   updatedAt         DateTime            @updatedAt
 
   @@index([projectId])
+  @@map("ti_group")
 }
 
 /// Прибор учёта ТИ. Поля необязательны: у нового счётчика тип и номер
@@ -165,6 +167,7 @@ model Meter {
   dateRemoved      DateTime?      @db.Date
 
   @@unique([tiId, state])
+  @@map("meter")
 }
 
 /// Трансформаторы тока ТИ — по одной строке на ТИ. Марки и номера — по
@@ -185,6 +188,8 @@ model Tt {
   ratio         String?
   dateInstalled DateTime? @db.Date
   dateRemoved   DateTime? @db.Date
+
+  @@map("tt")
 }
 
 /// Трансформатор напряжения ТИ — по одной строке на ТИ, есть ТН или нет.
@@ -208,6 +213,8 @@ model Tn {
   ratio         String?
   dateInstalled DateTime?        @db.Date
   dateRemoved   DateTime?        @db.Date
+
+  @@map("tn")
 }
 
 /// Текст опроса группы ТИ.
@@ -216,6 +223,8 @@ model SidePolling {
   groupId     String  @unique @db.Uuid
   group       TiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   description String?
+
+  @@map("side_polling")
 }
 
 /// УСПД: устройство сбора и передачи данных. Своя строка, а не поля в Ti —
@@ -229,6 +238,8 @@ model Uspd {
   group   TiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   type    String?
   number  String?
+
+  @@map("uspd")
 }
 
 /// Техническое решение по ТИ: что делаем на точке — как подключаемся, что
@@ -240,6 +251,8 @@ model TechnicalSolution {
   groupId     String  @unique @db.Uuid
   group       TiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   description String
+
+  @@map("technical_solution")
 }
 
 /// Модем: своя строка, а не поля в Ti — один модем обслуживает несколько ТИ,
@@ -272,6 +285,7 @@ model Modem {
   simCards  SimCard[]
 
   @@index([projectId])
+  @@map("modem")
 }
 
 /// SIM-карта модема. Висит на модеме, а не на ТИ: при замене модема новая
@@ -290,6 +304,7 @@ model SimCard {
   provider String?
 
   @@unique([modemId, slot])
+  @@map("sim_card")
 }
 
 /// Примечание к группе ТИ.
@@ -298,4 +313,6 @@ model TisNotes {
   groupId     String  @unique @db.Uuid
   group       TiGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   description String?
+
+  @@map("tis_notes")
 }
