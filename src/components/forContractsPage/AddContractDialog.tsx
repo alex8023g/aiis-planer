@@ -38,7 +38,7 @@ export function AddContractDialog({
           </Button>
         }
       />
-      <DialogContent className='max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-lg'>
+      <DialogContent className='max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>Добавить договор</DialogTitle>
         </DialogHeader>

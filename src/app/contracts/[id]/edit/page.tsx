@@ -42,7 +42,7 @@ export default async function EditContractPage({
           </Link>
         }
       />
-      <main className='mx-auto max-w-3xl p-6 sm:p-10'>
+      <main className='mx-auto max-w-5xl p-6 sm:p-10'>
         <section className='rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-6 dark:border-neutral-800 dark:bg-neutral-900'>
           <EditContractForm contract={contract} />
         </section>

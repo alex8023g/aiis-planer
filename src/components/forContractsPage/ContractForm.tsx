@@ -7,6 +7,7 @@ import {
   useState,
   useTransition,
   type ReactElement,
+  type ReactNode,
   type SubmitEvent,
 } from 'react';
 
@@ -43,6 +44,14 @@ import { contractSourceLabels, contractSources } from '@/lib/contract-sources';
 /// src/app/contracts/actions.ts).
 const noErrors = { number: false, amount: false };
 
+/// Раскладка строки — как у Field на странице договора: колонка подписей
+/// 12rem и значение справа. Ширину берём у контейнера (FieldGroup), а не у
+/// окна: та же форма живёт и в узком диалоге.
+const rowClass =
+  '@md/field-group:grid @md/field-group:grid-cols-[12rem_minmax(0,1fr)] @md/field-group:gap-4';
+const rowLabelClass =
+  'font-normal text-neutral-500 group-data-[invalid=true]/field:text-destructive @md/field-group:self-start @md/field-group:pt-2 dark:text-neutral-400';
+
 export type ContractFormProps = {
   submitLabel: string;
   initialValues: ContractFormFields;
@@ -57,6 +66,14 @@ export type ContractFormProps = {
   ) => Promise<{ ok: true; id: string } | { ok: false; error: string }>;
   /// Вызывается, когда договор сохранён и все файлы загружены.
   onSaved: (id: string) => void;
+  /// Поля, которые форма не правит, но показывает на их местах: страница
+  /// правки повторяет раскладку страницы договора, и поля не прыгают. У нового
+  /// договора их нет — вместо «Реестра» тогда выбор реестра (sourceField).
+  readOnly?: {
+    registry: string;
+    startsAt: string | null;
+    originalState: string | null;
+  };
   /// Кнопка «Отмена»: в диалоге это DialogClose, на странице — ссылка назад.
   cancel: ReactElement;
   /// Классы ряда с кнопками — диалог красит его как DialogFooter.
@@ -77,6 +94,7 @@ export function ContractForm({
   sourceField = false,
   onSubmit,
   files = [],
+  readOnly,
   onSaved,
   cancel,
   footerClassName = 'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
@@ -198,26 +216,70 @@ export function ContractForm({
     });
   }
 
-  /// Текстовое поле в одну строку — их здесь девять, и каждое отличается только
+  function numberField() {
+    const id = `contract-number-${fieldId}`;
+
+    return row(
+      'Номер',
+      <>
+        <Input
+          id={id}
+          name='number'
+          aria-invalid={errors.number}
+          value={formState.number}
+          onChange={(event) => updateField('number', event.target.value)}
+        />
+        <FieldError>{errors.number && 'Укажите номер'}</FieldError>
+      </>,
+      { htmlFor: id, invalid: errors.number },
+    );
+  }
+
+  /// Строка «подпись — поле» в раскладке страницы договора (Field в
+  /// src/app/contracts/[id]/page.tsx): подпись слева, значение справа.
+  function row(
+    label: string,
+    control: ReactNode,
+    options: { htmlFor?: string; invalid?: boolean } = {},
+  ) {
+    return (
+      <Field data-invalid={options.invalid} className={rowClass}>
+        <Label htmlFor={options.htmlFor} className={rowLabelClass}>
+          {label}
+        </Label>
+        <div className='flex min-w-0 flex-col gap-2'>{control}</div>
+      </Field>
+    );
+  }
+
+  /// Значение, которое здесь не правится, — как на странице договора.
+  function readOnlyRow(label: string, value: string | null) {
+    return row(
+      label,
+      <p className='text-sm @md/field-group:pt-1.5'>{value ?? '—'}</p>,
+    );
+  }
+
+  /// Текстовое поле в одну строку — их здесь семь, и каждое отличается только
   /// подписью и ключом.
   function textField(
     key: keyof ContractFormFields,
     label: string,
-    options: { type?: string; invalid?: boolean; placeholder?: string } = {},
+    options: { type?: string; placeholder?: string } = {},
   ) {
-    return (
-      <Field data-invalid={options.invalid}>
-        <Label htmlFor={`contract-${key}-${fieldId}`}>{label}</Label>
-        <Input
-          id={`contract-${key}-${fieldId}`}
-          name={key}
-          type={options.type}
-          placeholder={options.placeholder}
-          aria-invalid={options.invalid}
-          value={formState[key]}
-          onChange={(event) => updateField(key, event.target.value)}
-        />
-      </Field>
+    const id = `contract-${key}-${fieldId}`;
+
+    return row(
+      label,
+      <Input
+        id={id}
+        name={key}
+        type={options.type}
+        placeholder={options.placeholder}
+        value={formState[key]}
+        onChange={(event) => updateField(key, event.target.value)}
+      />,
+      { htmlFor: id },
     );
   }
 
@@ -228,136 +290,155 @@ export function ContractForm({
       className='grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-4'
     >
       <FieldGroup className='min-h-0 gap-4 overflow-y-auto pr-1'>
-        {sourceField && (
-          <Field>
-            <Label>Реестр</Label>
-            <RadioGroup
-              aria-label='Реестр'
-              value={formState.source}
-              onValueChange={(value) =>
-                updateField('source', value as ContractSource)
-              }
-            >
-              {contractSources.map((source) => (
-                <Label
-                  key={source}
-                  className='gap-2 font-normal'
-                  htmlFor={`contract-source-${source}-${fieldId}`}
-                >
-                  <RadioGroupItem
-                    id={`contract-source-${source}-${fieldId}`}
-                    value={source}
-                  />
-                  {contractSourceLabels[source]}
-                </Label>
-              ))}
-            </RadioGroup>
-          </Field>
-        )}
+        {numberField()}
 
-        <div className='grid gap-4 @md/field-group:grid-cols-2'>
-          <Field data-invalid={errors.number}>
-            <Label htmlFor={`contract-number-${fieldId}`}>Номер договора</Label>
-            <Input
-              id={`contract-number-${fieldId}`}
-              name='number'
-              aria-invalid={errors.number}
-              value={formState.number}
-              onChange={(event) => updateField('number', event.target.value)}
-            />
-            <FieldError>{errors.number && 'Укажите номер'}</FieldError>
-          </Field>
-          {textField('signedAt', 'Дата подписания', { type: 'date' })}
-        </div>
+        {readOnly
+          ? readOnlyRow('Реестр', readOnly.registry)
+          : sourceField &&
+            row(
+              'Реестр',
+              <RadioGroup
+                aria-label='Реестр'
+                value={formState.source}
+                onValueChange={(value) =>
+                  updateField('source', value as ContractSource)
+                }
+              >
+                {contractSources.map((source) => (
+                  <Label
+                    key={source}
+                    className='gap-2 font-normal'
+                    htmlFor={`contract-source-${source}-${fieldId}`}
+                  >
+                    <RadioGroupItem
+                      id={`contract-source-${source}-${fieldId}`}
+                      value={source}
+                    />
+                    {contractSourceLabels[source]}
+                  </Label>
+                ))}
+              </RadioGroup>,
+            )}
 
-        <div className='grid gap-4 @md/field-group:grid-cols-2'>
-          {textField('counterparty', 'Контрагент')}
-          {textField('objectName', 'Объект')}
-        </div>
+        {textField('signedAt', 'Дата подписания', { type: 'date' })}
+        {textField('counterparty', 'Контрагент')}
+        {textField('objectName', 'Объект')}
 
-        <Field>
-          <Label htmlFor={`contract-subject-${fieldId}`}>Предмет</Label>
+        {row(
+          'Предмет',
           <Textarea
             id={`contract-subject-${fieldId}`}
             name='subject'
             rows={3}
             value={formState.subject}
             onChange={(event) => updateField('subject', event.target.value)}
-          />
-        </Field>
+          />,
+          { htmlFor: `contract-subject-${fieldId}` },
+        )}
 
-        <div className='grid gap-4 @md/field-group:grid-cols-2'>
-          <Field data-invalid={errors.amount}>
-            <Label htmlFor={`contract-amount-${fieldId}`}>Сумма, ₽</Label>
-            <Input
-              id={`contract-amount-${fieldId}`}
-              name='amount'
-              inputMode='decimal'
-              aria-invalid={errors.amount}
-              value={formState.amount}
-              onChange={(event) => updateField('amount', event.target.value)}
-            />
+        {/* На странице договора сумма, примечание и НДС — одна строка. */}
+        {row(
+          'Сумма',
+          <>
+            <div className='grid gap-2 @xl/field-group:grid-cols-3'>
+              <Input
+                id={`contract-amount-${fieldId}`}
+                name='amount'
+                inputMode='decimal'
+                placeholder='Сумма, ₽'
+                aria-invalid={errors.amount}
+                value={formState.amount}
+                onChange={(event) => updateField('amount', event.target.value)}
+              />
+              <Input
+                name='amountNote'
+                aria-label='Примечание к сумме'
+                placeholder='Примечание'
+                value={formState.amountNote}
+                onChange={(event) =>
+                  updateField('amountNote', event.target.value)
+                }
+              />
+              <Input
+                name='vatNote'
+                aria-label='НДС'
+                placeholder='НДС 20%'
+                value={formState.vatNote}
+                onChange={(event) => updateField('vatNote', event.target.value)}
+              />
+            </div>
             <FieldError>
               {errors.amount && 'Сумма должна быть числом'}
             </FieldError>
-          </Field>
-          <Field>
-            <Label htmlFor={`contract-amountNote-${fieldId}`}>
-              Примечание к сумме
-            </Label>
-            <Input
-              id={`contract-amountNote-${fieldId}`}
-              name='amountNote'
-              value={formState.amountNote}
-              onChange={(event) =>
-                updateField('amountNote', event.target.value)
-              }
-            />
             <FieldDescription>
-              Показывается вместо суммы, если сумма не заполнена.
+              Примечание показывается вместо суммы, если сумма не заполнена.
             </FieldDescription>
-          </Field>
-        </div>
+          </>,
+          { htmlFor: `contract-amount-${fieldId}`, invalid: errors.amount },
+        )}
 
-        <div className='grid gap-4 @md/field-group:grid-cols-2'>
-          {textField('vatNote', 'НДС', { placeholder: 'НДС 20%' })}
-          {textField('dsNote', 'Допсоглашение')}
-        </div>
-
-        <div className='grid gap-4 @md/field-group:grid-cols-2'>
-          {textField('endsAt', 'Срок до', { type: 'date' })}
-          {textField('termText', 'Срок текстом', {
-            placeholder: '180 к.д.',
-          })}
-        </div>
-
+        {readOnly && readOnlyRow('Начало', readOnly.startsAt)}
+        {textField('endsAt', 'Срок до', { type: 'date' })}
+        {textField('termText', 'Срок текстом', { placeholder: '180 к.д.' })}
         {textField('statusText', 'Статус')}
+        {readOnly && readOnlyRow('Состояние оригинала', readOnly.originalState)}
+        {textField('dsNote', 'Допсоглашение')}
 
-        <Field>
-          <Label>Файлы</Label>
-          {files.length > 0 && (
-            <ul className='divide-y divide-border rounded-md border'>
-              {files.map((file) => {
-                const href = `/api/contracts/files/${file.id}`;
-                const open = openHref(file);
+        <Field className={rowClass}>
+          <Label className={rowLabelClass}>Файлы</Label>
+          <div className='flex min-w-0 flex-col gap-2'>
+            {files.length > 0 && (
+              <ul className='divide-y divide-border rounded-md border'>
+                {files.map((file) => {
+                  const href = `/api/contracts/files/${file.id}`;
+                  const open = openHref(file);
 
-                return (
+                  return (
+                    <li
+                      key={file.id}
+                      className='flex items-center gap-2 py-1 pr-1 pl-3 text-sm'
+                    >
+                      <FileBadge fileName={file.fileName} />
+                      <a
+                        href={open ?? href}
+                        {...(open && {
+                          target: '_blank',
+                          rel: 'noopener noreferrer',
+                        })}
+                        title={file.fileName}
+                        className='min-w-0 flex-1 truncate underline-offset-2 hover:underline'
+                      >
+                        {splitFileName(file.fileName).base}
+                      </a>
+                      <span className='text-xs text-muted-foreground'>
+                        {formatSize(file.size)}
+                      </span>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={`Удалить ${file.fileName}`}
+                        disabled={isPending}
+                        onClick={() => handleDeleteFile(file)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {pendingFiles.length > 0 && (
+              <ul className='divide-y divide-border rounded-md border'>
+                {pendingFiles.map((file, index) => (
                   <li
-                    key={file.id}
+                    key={`${file.name}-${file.lastModified}-${index}`}
                     className='flex items-center gap-2 py-1 pr-1 pl-3 text-sm'
                   >
-                    <FileBadge fileName={file.fileName} />
-                    <a
-                      href={open ?? href}
-                      {...(open && {
-                        target: '_blank',
-                        rel: 'noopener noreferrer',
-                      })}
-                      title={file.fileName}
-                      className='min-w-0 flex-1 truncate underline-offset-2 hover:underline'
-                    >
-                      {splitFileName(file.fileName).base}
-                    </a>
+                    <FileBadge fileName={file.name} />
+                    <span className='min-w-0 flex-1 truncate' title={file.name}>
+                      {splitFileName(file.name).base}
+                    </span>
                     <span className='text-xs text-muted-foreground'>
                       {formatSize(file.size)}
                     </span>
@@ -365,72 +446,44 @@ export function ContractForm({
                       type='button'
                       variant='ghost'
                       size='icon-sm'
-                      aria-label={`Удалить ${file.fileName}`}
+                      aria-label={`Убрать ${file.name}`}
                       disabled={isPending}
-                      onClick={() => handleDeleteFile(file)}
+                      onClick={() => removeFile(index)}
                     >
-                      <Trash2 />
+                      <X />
                     </Button>
                   </li>
-                );
-              })}
-            </ul>
-          )}
-          {pendingFiles.length > 0 && (
-            <ul className='divide-y divide-border rounded-md border'>
-              {pendingFiles.map((file, index) => (
-                <li
-                  key={`${file.name}-${file.lastModified}-${index}`}
-                  className='flex items-center gap-2 py-1 pr-1 pl-3 text-sm'
-                >
-                  <FileBadge fileName={file.name} />
-                  <span className='min-w-0 flex-1 truncate' title={file.name}>
-                    {splitFileName(file.name).base}
-                  </span>
-                  <span className='text-xs text-muted-foreground'>
-                    {formatSize(file.size)}
-                  </span>
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label={`Убрать ${file.name}`}
-                    disabled={isPending}
-                    onClick={() => removeFile(index)}
-                  >
-                    <X />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <input
-            ref={fileInputRef}
-            type='file'
-            multiple
-            hidden
-            accept={acceptedFiles}
-            onChange={(event) => {
-              addFiles(event.target.files);
-              /// Иначе повторный выбор того же файла не вызовет onChange.
-              event.target.value = '';
-            }}
-          />
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            className='w-fit!'
-            disabled={isPending}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Paperclip />
-            Прикрепить файл
-          </Button>
-          <FieldError>{fileError}</FieldError>
-          <FieldDescription>
-            PDF, изображения, Word и Excel. До {formatSize(MAX_FILE_SIZE)}.
-          </FieldDescription>
+                ))}
+              </ul>
+            )}
+            <input
+              ref={fileInputRef}
+              type='file'
+              multiple
+              hidden
+              accept={acceptedFiles}
+              onChange={(event) => {
+                addFiles(event.target.files);
+                /// Иначе повторный выбор того же файла не вызовет onChange.
+                event.target.value = '';
+              }}
+            />
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='w-fit!'
+              disabled={isPending}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Paperclip />
+              Прикрепить файл
+            </Button>
+            <FieldError>{fileError}</FieldError>
+            <FieldDescription>
+              PDF, изображения, Word и Excel. До {formatSize(MAX_FILE_SIZE)}.
+            </FieldDescription>
+          </div>
         </Field>
       </FieldGroup>
       <div className={footerClassName}>

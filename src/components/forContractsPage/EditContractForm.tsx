@@ -1,5 +1,6 @@
 'use client';
 
+import dayjs from 'dayjs';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -7,6 +8,7 @@ import { updateContract } from '@/app/contracts/actions';
 import { ContractForm } from '@/components/forContractsPage/ContractForm';
 import { buttonVariants } from '@/components/ui/button';
 import { contractToFormFields } from '@/lib/contract-form';
+import { contractSourceLabels } from '@/lib/contract-sources';
 import type { ContractFormFields } from '@/lib/contract-form';
 import type { ContractDetail } from '@/lib/contracts';
 
@@ -35,6 +37,13 @@ export function EditContractForm({ contract }: { contract: ContractDetail }) {
         </Link>
       }
       files={contract.files}
+      readOnly={{
+        registry: `${contractSourceLabels[contract.source]}, ${contract.registryYear}`,
+        startsAt: contract.startsAt
+          ? dayjs(contract.startsAt).format('DD.MM.YYYY')
+          : null,
+        originalState: contract.originalState,
+      }}
     />
   );
 }
