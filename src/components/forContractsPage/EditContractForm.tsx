@@ -7,7 +7,6 @@ import { updateContract } from '@/app/contracts/actions';
 import { ContractForm } from '@/components/forContractsPage/ContractForm';
 import { buttonVariants } from '@/components/ui/button';
 import { contractToFormFields } from '@/lib/contract-form';
-import { cn } from '@/lib/utils';
 import type { ContractFormFields } from '@/lib/contract-form';
 import type { ContractDetail } from '@/lib/contracts';
 
@@ -31,12 +30,7 @@ export function EditContractForm({ contract }: { contract: ContractDetail }) {
       onSubmit={handleUpdate}
       onSaved={() => router.push(back)}
       cancel={
-        /// Через cn: buttonVariants отдаёт и border-transparent, и border-border,
-        /// и без слияния классов побеждает прозрачная рамка.
-        <Link
-          href={back}
-          className={cn(buttonVariants({ variant: 'outline' }))}
-        >
+        <Link href={back} className={buttonVariants({ variant: 'outline' })}>
           Отмена
         </Link>
       }
