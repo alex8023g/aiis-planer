@@ -5,7 +5,6 @@ import { Fragment } from 'react';
 
 import { AddContractDialog } from '@/components/forContractsPage/AddContractDialog';
 import { ContractSearch } from '@/components/forContractsPage/ContractSearch';
-import { EditSelectedContractButton } from '@/components/forContractsPage/EditSelectedContractButton';
 import { FileBadge } from '@/components/forContractsPage/FileBadge';
 import { Header } from '@/components/Header';
 import {
@@ -227,10 +226,9 @@ export default async function ContractsPage({
             );
           })}
           <ContractSearch />
-          {/* ml-auto прижимает кнопки к правому краю ряда вкладок. */}
+          {/* ml-auto прижимает кнопку к правому краю ряда вкладок. */}
           {editable && (
-            <div className='ml-auto flex items-center gap-2'>
-              <EditSelectedContractButton />
+            <div className='ml-auto'>
               <AddContractDialog defaultSource={source ?? contractSources[0]} />
             </div>
           )}

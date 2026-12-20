@@ -15,8 +15,7 @@ const SelectionContext = createContext<string | null>(null);
 /// Подсвеченная строка — договор из адреса (?contract=<id>, см.
 /// useContractSelection). Кликом её не выбрать: клик открывает договор, а
 /// ?contract= ставит его страница, когда по «← Договоры» возвращаются к
-/// списку, — так видно, откуда пришли, и «Редактировать» над таблицей
-/// относится к этой строке.
+/// списку, — так видно, откуда пришли.
 export function SelectableTableBody({ children }: { children: ReactNode }) {
   const { selectedId } = useContractSelection();
 
