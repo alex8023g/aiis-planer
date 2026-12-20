@@ -9,8 +9,8 @@ import { Input } from '@/components/ui/input';
 /// Строка поиска живёт в адресе (?q=), а фильтрует сервер: таблица и счётчики
 /// вкладок остаются серверными, ссылкой с поиском можно поделиться.
 ///
-/// Здесь router.replace, а не history.replaceState, как в
-/// useContractSelection: нам как раз нужно, чтобы страница перезапросилась.
+/// router.replace, а не history.replaceState: нам как раз нужно, чтобы
+/// страница перезапросилась.
 export function ContractSearch() {
   const router = useRouter();
   const searchParams = useSearchParams();

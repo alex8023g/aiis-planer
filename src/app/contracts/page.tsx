@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { Fragment } from 'react';
 
 import { AddContractDialog } from '@/components/forContractsPage/AddContractDialog';
-import { ContractDialogWrapper } from '@/components/forContractsPage/ContractDialogWrapper';
 import { ContractSearch } from '@/components/forContractsPage/ContractSearch';
 import { EditSelectedContractButton } from '@/components/forContractsPage/EditSelectedContractButton';
 import { FileBadge } from '@/components/forContractsPage/FileBadge';
@@ -322,9 +321,6 @@ export default async function ContractsPage({
                     </td>
                     <td className='px-4 py-3 align-top'>
                       <Files row={row} />
-                      {/* Диалог правки рисуется порталом, так что ячейка для
-                          него не важна — отдельной колонки не нужно. */}
-                      {editable && <ContractDialogWrapper contract={row} />}
                     </td>
                   </SelectableRow>
                   {row.stages.length > 0 && <Stages row={row} />}

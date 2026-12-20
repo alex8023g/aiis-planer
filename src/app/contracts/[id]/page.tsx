@@ -8,11 +8,7 @@ import { FileBadge } from '@/components/forContractsPage/FileBadge';
 import { Header } from '@/components/Header';
 import { buttonVariants } from '@/components/ui/button';
 import { formatSize, openHref } from '@/lib/contract-files';
-import {
-  contractSourceLabels,
-  MANUAL_SHEET,
-  REGISTRY_YEAR,
-} from '@/lib/contract-sources';
+import { contractSourceLabels, MANUAL_SHEET } from '@/lib/contract-sources';
 import { getContract, type ContractDetail } from '@/lib/contracts';
 import { canEdit, requireUser } from '@/lib/session';
 
@@ -104,10 +100,7 @@ export default async function ContractPage({
 
   if (!contract) notFound();
 
-  /// Правка живёт в диалоге на странице списка (?contract=<id>&edit=1), а
-  /// список показывает только год REGISTRY_YEAR: договору другого года ссылка
-  /// открыла бы список без диалога.
-  const editable = canEdit(user) && contract.registryYear === REGISTRY_YEAR;
+  const editable = canEdit(user);
   /// Возвращаемся к списку с выделенной строкой этого договора.
   const back = `/contracts?contract=${contract.id}`;
 
@@ -128,7 +121,7 @@ export default async function ContractPage({
             </Link>
             {editable && (
               <Link
-                href={`${back}&edit=1`}
+                href={`/contracts/${contract.id}/edit`}
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
               >
                 <Pencil />

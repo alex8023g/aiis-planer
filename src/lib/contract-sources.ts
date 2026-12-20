@@ -1,7 +1,7 @@
 import type { ContractSource } from '@/generated/prisma/enums';
 
 /// Константы реестров держим отдельно от src/lib/contracts.ts: тот тянет prisma,
-/// а подписи нужны и клиентским компонентам (ContractDialog) — иначе pg уехал бы
+/// а подписи нужны и клиентским компонентам (ContractForm) — иначе pg уехал бы
 /// в браузерный бандл.
 
 /// Названия реестров. Ключи совпадают с enum ContractSource в схеме.

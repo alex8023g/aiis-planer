@@ -1,21 +1,22 @@
 'use client';
 
 import { Pencil } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { useContractSelection } from '@/components/forContractsPage/useContractSelection';
 import { cn } from '@/lib/utils';
 
-/// Кнопка над таблицей. Своего диалога и данных договора у неё нет: она ставит
-/// в адрес &edit=1, и диалог открывает строка выбранного договора
-/// (ContractDialogWrapper), у которой все данные уже есть.
+/// Кнопка над таблицей: открывает страницу правки выбранного договора
+/// (/contracts/[id]/edit).
 ///
 /// Кнопка не размонтируется, когда выбора нет, — иначе ей нечем было бы
 /// плавно исчезнуть. Появляется и прячется она только масштабом, от правого
 /// края — со стороны «Добавить договор». Место в ряду она держит всегда,
 /// поэтому соседняя кнопка не сдвигается.
 export function EditSelectedContractButton() {
-  const { selectedId, openEdit } = useContractSelection();
+  const { selectedId } = useContractSelection();
+  const router = useRouter();
   const visible = selectedId !== null;
 
   return (
@@ -30,7 +31,9 @@ export function EditSelectedContractButton() {
       <Button
         variant='outline'
         size='sm'
-        onClick={() => selectedId && openEdit(selectedId)}
+        onClick={() =>
+          selectedId && router.push(`/contracts/${selectedId}/edit`)
+        }
       >
         <Pencil />
         Редактировать

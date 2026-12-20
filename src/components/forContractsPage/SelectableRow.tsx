@@ -50,8 +50,8 @@ export function SelectableRow({
   function handleClick(event: MouseEvent<HTMLTableRowElement>) {
     const target = event.target as Element;
 
-    /// События React всплывают и из порталов: клик внутри диалога правки
-    /// дошёл бы сюда, хотя в DOM диалог вовсе не внутри строки.
+    /// События React всплывают и из порталов: клик внутри всплывающего окна
+    /// дошёл бы сюда, хотя в DOM оно вовсе не внутри строки.
     if (!event.currentTarget.contains(target)) return;
     if (target.closest(interactive)) return;
     /// Выделяли текст мышью, чтобы скопировать, — это не клик по строке.
