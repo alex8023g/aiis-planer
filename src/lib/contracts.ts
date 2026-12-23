@@ -43,6 +43,38 @@ export type ContractListItem = {
 const toNumber = (value: unknown) =>
   value === null || value === undefined ? null : Number(value);
 
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const contractInclude = {
+  stages: { orderBy: { no: 'asc' } },
+  files: {
+    select: {
+      id: true,
+      fileName: true,
+      contentType: true,
+      size: true,
+      uploadedBy: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: 'desc' },
+  },
+} satisfies Prisma.ContractInclude;
+
+type ContractRow = Prisma.ContractGetPayload<{
+  include: typeof contractInclude;
+}>;
+
+function toListItem(row: ContractRow) {
+  return {
+    ...row,
+    amount: toNumber(row.amount),
+    stages: row.stages.map((stage) => ({
+      ...stage,
+      amount: toNumber(stage.amount),
+    })),
+  };
+}
+
 /// Поиск по тексту строки: номер, контрагент, объект, предмет — подстрокой без
 /// учёта регистра. Сумма — только точным совпадением: contains по Decimal
 /// Prisma не умеет, а «220 000» и «220000,00» из поля сводим к одному числу.
@@ -60,7 +92,8 @@ export function buildSearchWhere(q?: string): Prisma.ContractWhereInput {
 
   const numeric = text.replace(/[\s\u00a0₽]/g, '').replace(',', '.');
   const amount = Number(numeric);
-  if (numeric && Number.isFinite(amount)) or.push({ amount: { equals: amount } });
+  if (numeric && Number.isFinite(amount))
+    or.push({ amount: { equals: amount } });
 
   return { OR: or };
 }
@@ -79,20 +112,7 @@ export async function getContracts(options: {
       ...(options.source ? { source: options.source } : {}),
       ...buildSearchWhere(options.q),
     },
-    include: {
-      stages: { orderBy: { no: 'asc' } },
-      files: {
-        select: {
-          id: true,
-          fileName: true,
-          contentType: true,
-          size: true,
-          uploadedBy: true,
-          createdAt: true,
-        },
-        orderBy: { createdAt: 'desc' },
-      },
-    },
+    include: contractInclude,
     orderBy: [
       /// nulls: 'last' обязателен: в Postgres при DESC пустые даты идут первыми,
       /// а договоры без даты в реестре — не самые свежие, а просто незаполненные.
@@ -101,14 +121,31 @@ export async function getContracts(options: {
     ],
   });
 
-  return rows.map((row) => ({
-    ...row,
-    amount: toNumber(row.amount),
-    stages: row.stages.map((stage) => ({
-      ...stage,
-      amount: toNumber(stage.amount),
-    })),
-  }));
+  return rows.map(toListItem);
+}
+
+export type ContractDetail = ContractListItem & {
+  registryYear: number;
+  sourceSheet: string;
+  sourceRow: number;
+  startsAt: Date | null;
+  /// Исходная строка реестра — см. Contract.raw в схеме.
+  raw: Prisma.JsonValue;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/// Один договор со всем, что о нём есть, — для страницы договора.
+export async function getContract(id: string): Promise<ContractDetail | null> {
+  /// Чужой id в адресе — это «не найдено», а не ошибка Postgres про uuid.
+  if (!uuid.test(id)) return null;
+
+  const row = await prisma.contract.findUnique({
+    where: { id },
+    include: contractInclude,
+  });
+
+  return row && toListItem(row);
 }
 
 /// Сколько договоров в каждом реестре — для переключателя над таблицей.

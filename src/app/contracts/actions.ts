@@ -148,7 +148,7 @@ export async function updateContract(
     return { ok: false, error: 'Договор не найден' };
   }
 
-  revalidatePath('/contracts');
+  revalidatePath('/contracts', 'layout');
 
   return { ok: true };
 }
@@ -218,7 +218,7 @@ export async function createContract(
     contract = await createManualContract(value);
   }
 
-  revalidatePath('/contracts');
+  revalidatePath('/contracts', 'layout');
 
   return { ok: true, id: contract.id };
 }
@@ -285,7 +285,7 @@ export async function uploadContractFile(
     throw error;
   }
 
-  revalidatePath('/contracts');
+  revalidatePath('/contracts', 'layout');
 
   return { ok: true };
 }
@@ -313,7 +313,7 @@ export async function deleteContractFile(
   await minio.removeObject(BUCKET, file.objectKey);
   await prisma.contractFile.delete({ where: { id: fileId } });
 
-  revalidatePath('/contracts');
+  revalidatePath('/contracts', 'layout');
 
   return { ok: true };
 }

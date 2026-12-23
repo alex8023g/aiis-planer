@@ -4,9 +4,7 @@ import Link from 'next/link';
 import { Fragment } from 'react';
 
 import { AddContractDialog } from '@/components/forContractsPage/AddContractDialog';
-import { ContractDialogWrapper } from '@/components/forContractsPage/ContractDialogWrapper';
 import { ContractSearch } from '@/components/forContractsPage/ContractSearch';
-import { EditSelectedContractButton } from '@/components/forContractsPage/EditSelectedContractButton';
 import { FileBadge } from '@/components/forContractsPage/FileBadge';
 import { Header } from '@/components/Header';
 import {
@@ -228,10 +226,9 @@ export default async function ContractsPage({
             );
           })}
           <ContractSearch />
-          {/* ml-auto прижимает кнопки к правому краю ряда вкладок. */}
+          {/* ml-auto прижимает кнопку к правому краю ряда вкладок. */}
           {editable && (
-            <div className='ml-auto flex items-center gap-2'>
-              <EditSelectedContractButton />
+            <div className='ml-auto'>
               <AddContractDialog defaultSource={source ?? contractSources[0]} />
             </div>
           )}
@@ -283,7 +280,12 @@ export default async function ContractsPage({
                     }
                   >
                     <td className='px-4 py-3 align-top'>
-                      <div className='font-medium'>{row.number}</div>
+                      <Link
+                        href={`/contracts/${row.id}`}
+                        className='font-medium underline-offset-2 hover:underline'
+                      >
+                        {row.number}
+                      </Link>
                       <div className='text-xs whitespace-nowrap text-neutral-500 dark:text-neutral-400'>
                         {date(row.signedAt)} ·{' '}
                         {contractSourceLabels[row.source]}
@@ -317,9 +319,6 @@ export default async function ContractsPage({
                     </td>
                     <td className='px-4 py-3 align-top'>
                       <Files row={row} />
-                      {/* Диалог правки рисуется порталом, так что ячейка для
-                          него не важна — отдельной колонки не нужно. */}
-                      {editable && <ContractDialogWrapper contract={row} />}
                     </td>
                   </SelectableRow>
                   {row.stages.length > 0 && <Stages row={row} />}

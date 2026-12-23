@@ -4,7 +4,7 @@ import type { ContractSource } from '@/generated/prisma/enums';
 import type { ContractListItem } from '@/lib/contracts';
 
 /// Поля формы редактирования договора. Живут отдельно от src/lib/contracts.ts:
-/// тот тянет prisma, а этот файл импортирует клиентский ContractDialog — та же
+/// тот тянет prisma, а этот файл импортирует клиентский ContractForm — та же
 /// причина, по которой projectToFormFields лежит в src/lib/stages.ts, а не в
 /// src/lib/projects.ts. ContractListItem берём через import type: он стирается
 /// при компиляции и prisma в браузерный бандл не тащит.
