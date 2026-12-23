@@ -525,11 +525,11 @@ export async function importSiDictionary(
 
   await prisma.$transaction(
     async (tx) => {
-      await tx.$executeRaw`TRUNCATE "AtsMeterType", "AtsMeterModification",
-        "AtsCurrentTransformerType", "AtsCurrentTransformerName",
-        "AtsCurrentTransformerRating", "AtsVoltageTransformerType",
-        "AtsVoltageTransformerName", "AtsVoltageTransformerRating",
-        "AtsUspdType", "AtsUspdName" RESTART IDENTITY`;
+      await tx.$executeRaw`TRUNCATE ats_meter_type, ats_meter_modification,
+        ats_current_transformer_type, ats_current_transformer_name,
+        ats_current_transformer_rating, ats_voltage_transformer_type,
+        ats_voltage_transformer_name, ats_voltage_transformer_rating,
+        ats_uspd_type, ats_uspd_name RESTART IDENTITY`;
 
       const flush = async (force: boolean) => {
         if (parseError) throw parseError;
@@ -568,9 +568,9 @@ export async function importSiDictionary(
       /// Ids were assigned here, so move the sequences past them; is_called
       /// false on an empty table makes the next id 1.
       for (const [table, lastId] of [
-        ['AtsMeterType', reader.lastId.meterType],
-        ['AtsCurrentTransformerName', reader.lastId.currentName],
-        ['AtsVoltageTransformerName', reader.lastId.voltageName],
+        ['ats_meter_type', reader.lastId.meterType],
+        ['ats_current_transformer_name', reader.lastId.currentName],
+        ['ats_voltage_transformer_name', reader.lastId.voltageName],
       ] as const) {
         await tx.$executeRawUnsafe(
           `SELECT setval(pg_get_serial_sequence('"${table}"', 'id'), $1, $2)`,
